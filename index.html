@@ -6,7 +6,7 @@
 <meta name="description" content="Drive and Seek is a 3D multiplayer driving game of car hide-and-seek in a physical city at dusk. Blue cars hide in alleys, tunnels and garages while red cars hunt them, dodging buses, a wrecking ball and a drawbridge. A second map is a banked speedway where caught cars explode. With boost, drifting, big jumps, air tilt, visible car damage and repairs. Players make public or private lobbies, join friends with a code, or play solo against bots, on a phone, keyboard or gamepad. Also known as a car hide-and-seek, prop city chase or car tag game.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#141d27">
-<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./style.css?v=my9ly6dv">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Overpass:wght@500;700;800&display=swap">
 <script type="importmap">
@@ -47,7 +47,7 @@
     ['./lib/three/build/three.module.js', 160],
     ...['p2p-room', 'audio', 'bots', 'city', 'city-break', 'city-east', 'city-gfx', 'city-hazards', 'city-kit', 'city-layout', 'city-props', 'city-tex', 'config', 'fx', 
       'input', 'lens', 'match', 'net', 'peds', 'track', 'track-geom', 'track-gfx', 'track-hazards', 'track-layout', 'track-props', 'ui', 'vehicle', 
-      'vehicle-body', 'vehicle-drivers', 'vehicle-faces', 'vehicle-materials', 'vehicle-mesh', 'vehicle-styles', 'vehicle-wheels'].map(n => ['./' + n + '.js', 30]),
+      'vehicle-body', 'vehicle-drivers', 'vehicle-faces', 'vehicle-materials', 'vehicle-mesh', 'vehicle-styles', 'vehicle-wheels'].map(n => ['./' + n + '.js?v=my9ly6dv', 30]),
   ];
   const total = files.reduce((s, f) => s + f[1], 0);
   const label = document.getElementById('boot-label'), road = document.getElementById('boot-road');
@@ -71,6 +71,6 @@
   }
 }
 </script>
-<script type="module" src="./main.js" onerror="__boot.fail()"></script>
+<script type="module" src="./main.js?v=my9ly6dv" onerror="__boot.fail()"></script>
 </body>
 </html>

@@ -1,9 +1,9 @@
 // Loose things on the speedway: cones, barrels, crates, tyre stacks, plastic barriers and straw bales. Asleep until hit, drawn instanced.
 import * as THREE from 'three';
-import { GROUPS } from './config.js';
-import { L } from './city-tex.js';
-import { Builder, freeBuf } from './city-gfx.js';
-import * as T from './track-geom.js';
+import { GROUPS } from './config.js?v=my9ly6dv';
+import { L } from './city-tex.js?v=my9ly6dv';
+import { Builder, freeBuf } from './city-gfx.js?v=my9ly6dv';
+import * as T from './track-geom.js?v=my9ly6dv';
 
 const V = new THREE.Vector3(), Q = new THREE.Quaternion(), QY = new THREE.Quaternion(), M = new THREE.Matrix4(), ONE = new THREE.Vector3(1, 1, 1), UP = new THREE.Vector3(0, 1, 0), N = new THREE.Vector3();
 const metal = (t, o) => ({ L: L.metal, t, ...o }), wood = (t, o) => ({ L: L.wood, t, skip: '', ...o }), pl = (t, o) => ({ L: L.plaster, t, ...o });
