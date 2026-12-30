@@ -1,0 +1,16 @@
+<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Drive and Seek connection check</title>
+<style>body{margin:0;background:#1a2530;color:#f4f1e8;font:17px/1.5 Overpass,system-ui,sans-serif;padding:24px;max-width:720px}h1{margin:0 0 4px}li{margin:4px 0}.ok{color:#ffc928;font-weight:700}.no{opacity:.65}a{color:#ffc928}</style>
+<h1>Connection check</h1><p>Open this page on two devices at the same time. Each should see the other below.</p>
+<h2>Relays</h2><ul id="b"></ul><h2>Direct-link finders</h2><ul id="f"></ul><h2>Other devices</h2><ul id="p"></ul><p><a href="./">Back to the game</a></p>
+<script type="module">
+import { probe } from './p2p-room.js';
+const room = probe.openRoom('check', { expectPeers: false }), $ = (i) => document.getElementById(i);
+const list = (el, rows, none) => el.replaceChildren(...(rows.length ? rows : [[none, 0]]).map(([t, ok]) => { const li = document.createElement('li'); li.textContent = t; li.className = ok ? 'ok' : 'no'; return li; }));
+setInterval(() => {
+  room.presence({ t: Date.now(), e: Object.fromEntries(room.peers().filter((p) => !p.isMe).slice(0, 6).map((p) => ['k' + p.peer, p.presence.t || 0])) });
+  list($('b'), probe.brokers().map((b) => [`${new URL(b.url).hostname}: ${b.up ? 'connected' : 'not connected'}`, b.up]), 'none');
+  list($('f'), probe.finders().map((b) => [`${new URL(b.url).hostname}: ${b.up ? 'connected' : 'not connected'}`, b.up]), probe.hasRtc ? 'starting' : 'this browser has no direct links');
+  const how = Object.fromEntries(room.info().map((x) => [x.id, x.how]));
+  list($('p'), room.peers().filter((p) => !p.isMe).map((p) => { const back = p.presence.e?.['k' + probe.id]; return [`Device ${p.peer.slice(0, 4)}: ${how[p.peer]}${back ? `, about ${Math.max(0, Date.now() - back)} ms there and back` : ''}`, 1]; }), 'none yet');
+}, 200);
+</script></html>

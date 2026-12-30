@@ -792,8 +792,17 @@ async function boot() {
   requestAnimationFrame(frame);
   await net.init();
   refreshNet();
+  joinFromLink();
+  addEventListener('hashchange', joinFromLink);
+}
+
+// An invite link ends in #join-CODE. Slow connections get time to come up before we give up on it.
+async function joinFromLink() {
   const m = /^#join-([a-z0-9]{5})$/i.exec(location.hash);
-  if (m && net.status !== 'offline') joinCode(m[1]);
+  if (!m || net.lobby?.code === m[1].toUpperCase()) return;
+  ui.toast(`Joining lobby ${m[1].toUpperCase()}`, 'info');
+  for (let i = 0; i < 100 && net.status === 'offline'; i++) await new Promise((r) => setTimeout(r, 200));
+  await joinCode(m[1]);
 }
 function showGarageAtStart() { screen = 'home'; showGarage(); }
 
