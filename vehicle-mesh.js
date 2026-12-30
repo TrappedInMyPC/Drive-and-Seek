@@ -1,11 +1,13 @@
 // Procedural car models. Every car is a set of curved surface patches with real shut lines between them, merged into one
 // geometry with per-vertex material data, so a whole body with trim, lamps and interior is a single draw call.
 import * as THREE from 'three';
-import { STYLES, COM_H, PANELS } from './vehicle-styles.js?v=myae73s4';
-import { shapeOf, buildBody } from './vehicle-body.js?v=myae73s4';
-import { buildWheel, buildHub } from './vehicle-wheels.js?v=myae73s4';
-import { buildDriver } from './vehicle-drivers.js?v=myae73s4';
-import { bodyMaterial, glassMaterial, glowMaterial, shadowMaterial } from './vehicle-materials.js?v=myae73s4';
+import { DRIVERS } from './config.js?v=myamfccv';
+import { STYLES, COM_H, PANELS } from './vehicle-styles.js?v=myamfccv';
+import { shapeOf, buildBody } from './vehicle-body.js?v=myamfccv';
+import { buildWheel, buildHub } from './vehicle-wheels.js?v=myamfccv';
+import { buildDriver } from './vehicle-drivers.js?v=myamfccv';
+import { takeLivery, dropLivery, blankDecals } from './vehicle-livery.js?v=myamfccv';
+import { bodyMaterial, glassMaterial, glowMaterial, shadowMaterial } from './vehicle-materials.js?v=myamfccv';
 
 const cache = new Map();
 function template(style, quality) {
@@ -16,7 +18,8 @@ function template(style, quality) {
 /** Crumple noise per vertex, worked out once per model so a crash costs very little. */
 function crumple(t) {
   if (t.crumple) return t.crumple; const b = t.pos, out = t.crumple = new Float32Array(t.count * 2);
-  for (let i = 0; i < t.count; i++) { const x = b[i * 3], y = b[i * 3 + 1], z = b[i * 3 + 2]; out[i * 2] = noise(x * 6.5, y * 6.5, z * 6.5); out[i * 2 + 1] = noise(x * 17 + 9, y * 17, z * 17); }
+  for (let i = 0; i < t.count; i++) { const x0 = b[i * 3], a0 = Math.abs(x0), x = a0 < 0.6 ? x0 : Math.sign(x0) * (0.6 + (a0 - 0.6) * 0.12), y = b[i * 3 + 1], z = b[i * 3 + 2];   // door skin and lining crumple alike
+    out[i * 2] = noise(x * 6.5, y * 6.5, z * 6.5); out[i * 2 + 1] = noise(x * 17 + 9, y * 17, z * 17); }
   return out;
 }
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -38,6 +41,7 @@ class Soft {
     g.setAttribute('normal', this.aNrm = new THREE.BufferAttribute(this.nrm, 3).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute('color', new THREE.BufferAttribute(t.col, 3));
     g.setAttribute('aMat', new THREE.BufferAttribute(t.mat, 4));
+    if (t.dec) g.setAttribute('aDecal', new THREE.BufferAttribute(t.dec, 3));
     g.setAttribute('aWear', this.aWear = new THREE.BufferAttribute(this.wear, 1).setUsage(THREE.DynamicDrawUsage));
     g.setIndex(new THREE.BufferAttribute(t.index, 1));
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.2, 0), 3.1);
@@ -66,10 +70,11 @@ class Soft {
 }
 
 class CarMesh {
-  constructor({ style = 0, color = 0x1f6bff, quality = 'med', spot = false, driver = 0 }) {
+  constructor({ style = 0, color = 0x1f6bff, quality = 'med', spot = false, driver = 0, decals = '' }) {
     const S = this.S = STYLES[style], t = template(style, quality); this.shape = shapeOf(style); this.quality = quality;
     const group = this.group = new THREE.Group();
-    this.u = { uPaint: { value: new THREE.Color(color) }, uHead: { value: 0 }, uTail: { value: 0 }, uBrake: { value: 0 }, uRev: { value: 0 }, uHeat: { value: 0 }, uGhost: { value: 0 }, uFresh: { value: 0 }, uChar: { value: 0 }, uEmber: { value: 0 } };
+    this.u = { uPaint: { value: new THREE.Color(color) }, uHead: { value: 0 }, uTail: { value: 0 }, uBrake: { value: 0 }, uRev: { value: 0 }, uHeat: { value: 0 }, uGhost: { value: 0 }, uFresh: { value: 0 }, uChar: { value: 0 }, uEmber: { value: 0 }, uDecal: { value: blankDecals() }, uDcFlip: { value: new THREE.Vector2(0, 1) }, uDcOn: { value: new THREE.Vector3() } };
+    this.sharp = spot;
     this.colorTo = new THREE.Color(color);
     this.matBody = bodyMaterial(this.u, quality); this.matGlass = glassMaterial(this.u, quality);
     this.body = new Soft(t.body.solid, this.matBody); this.glass = new Soft(t.body.glass, this.matGlass);
@@ -93,13 +98,18 @@ class CarMesh {
     this.loose = PANELS.map(() => null); this.panes = t.body.panes; this.paneHurt = this.panes.map(() => 0);
     this._m = new THREE.Matrix4(); this._e = new THREE.Euler(0, 0, 0, 'YXZ'); this._q = new THREE.Quaternion(); this._p = new THREE.Vector3(); this._s = new THREE.Vector3(1, 1, 1);
     this.heal = 0; this.bent = [0, 0, 0, 0]; crumple(t.body.solid); crumple(t.body.glass);
-    this.update(0, null);
+    this.setDecals(decals); this.update(0, null);
   }
 
+  /** Stickers, as a string from decals.js packDecals ('' = none). */
+  setDecals(packed) {
+    const next = takeLivery(this.style, packed, this.quality, this.sharp); dropLivery(this.livery); this.livery = next;
+    this.u.uDecal.value = next ? next.tex : blankDecals(); this.u.uDcFlip.value.set(next?.flip ? 1 : 0, next ? next.mid : 1); const l = next?.load; this.u.uDcOn.value.set(l?.bonnet ? 1 : 0, l?.roof ? 1 : 0, l?.boot ? 1 : 0);
+  }
   setColor(c) { this.colorTo.set(c); }
-  /** Change who is driving (0..7). */
+  /** Change who is driving (index into DRIVERS). */
   setDriver(i) {
-    i = Number.isFinite(i) ? clamp(i | 0, 0, 7) : 0; if (this.driver?.index === i) return;
+    i = Number.isFinite(i) ? clamp(i | 0, 0, DRIVERS.length - 1) : 0; if (this.driver?.index === i) return;
     this.driver?.dispose(); this.driver = buildDriver(i, this.quality, { style: this.style }); this.group.add(this.driver.mesh);
     if (this.u.uGhost.value) this.driver.setGhost(true);
     this.driver.mesh.visible = !this.burnt;
@@ -115,16 +125,16 @@ class CarMesh {
   dent(p, d, s) {
     const depth = clamp(0.0125 * s, 0.03, 0.42), R = 0.42 + 0.033 * s, R2 = R * R, reach = 0.55 + depth * 1.6, lim = 0.46;
     for (const part of [this.body, this.glass]) {
-      const b = part.t.pos, D = part.disp, W = part.wear, N = crumple(part.t), isGlass = part === this.glass; let any = false;
+      const b = part.t.pos, D = part.disp, W = part.wear, N = crumple(part.t), T = part.t.dec, isGlass = part === this.glass; let any = false;
       for (let i = 0, j = 0; i < b.length; i += 3, j++) {
         const x = b[i] + D[i] - p[0], y = b[i + 1] + D[i + 1] - p[1], z = b[i + 2] + D[i + 2] - p[2];
         const along = x * d[0] + y * d[1] + z * d[2], side = x * x + y * y + z * z - along * along;
         if (side > R2 || along > reach || along < -0.5) continue;
         const f = 1 - side / R2, deep = along <= 0 ? 1 : 1 - along / reach, k = f * f * deep;
         const cr = N[j * 2], fine = N[j * 2 + 1];
-        const m = depth * k * (1 + 0.42 * cr + 0.16 * fine);
+        const m = depth * k * (1 + 0.42 * cr + 0.16 * fine) + (T && T[j * 3 + 2] < -8 ? depth * Math.min(1, k * 1.6) * 0.75 : 0);
         let dx = D[i] + d[0] * m + cr * depth * 0.10 * k, dy = D[i + 1] + d[1] * m + (fine * 0.16 + (along > 0.05 ? 0.10 : 0)) * depth * k, dz = D[i + 2] + d[2] * m - fine * depth * 0.10 * k;
-        const l = Math.hypot(dx, dy, dz); if (l > lim) { const q = lim / l; dx *= q; dy *= q; dz *= q; }
+        const l = Math.hypot(dx, dy, dz); const cap = T && T[j * 3 + 2] < -8 ? lim + 0.12 : lim; if (l > cap) { const q = cap / l; dx *= q; dy *= q; dz *= q; }
         D[i] = dx; D[i + 1] = dy; D[i + 2] = dz;
         W[j] = Math.min(1, W[j] + k * clamp(s / 22, 0.08, 1) * (isGlass ? 1.1 : 0.75)); any = true;
       }
@@ -158,7 +168,7 @@ class CarMesh {
       const pos = P.slice(a * 3, b * 3); for (let k = 0; k < pos.length; k++) pos[k] -= center[k % 3];
       const idx = []; for (let k = 0; k < t.index.length; k += 3) if (t.index[k] >= a && t.index[k] < b) { const x = t.index[k] - a, y = t.index[k + 1] - a, z = t.index[k + 2] - a; idx.push(x, y, z, x, z, y); } // both sides, same shader: no compile hitch
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(this.body.nrm.slice(a * 3, b * 3), 3));
-      g.setAttribute('color', new THREE.BufferAttribute(t.col.slice(a * 3, b * 3), 3)); g.setAttribute('aMat', new THREE.BufferAttribute(t.mat.slice(a * 4, b * 4), 4)); g.setAttribute('aWear', new THREE.BufferAttribute(this.body.wear.slice(a, b), 1)); g.setIndex(idx);
+      g.setAttribute('color', new THREE.BufferAttribute(t.col.slice(a * 3, b * 3), 3)); g.setAttribute('aMat', new THREE.BufferAttribute(t.mat.slice(a * 4, b * 4), 4)); if (t.dec) g.setAttribute('aDecal', new THREE.BufferAttribute(t.dec.slice(a * 3, b * 3), 3)); g.setAttribute('aWear', new THREE.BufferAttribute(this.body.wear.slice(a, b), 1)); g.setIndex(idx);
       const mesh = new THREE.Mesh(g, burnt ? this._charMat() : this.matBody); mesh.castShadow = mesh.receiveShadow = true;
       out = { mesh, center, half };
     }
@@ -168,7 +178,7 @@ class CarMesh {
 
   _charMat() { // blown-off panels stay black after the car itself has come back; same shader, so nothing to compile
     if (this.matChar) return this.matChar; const z = () => ({ value: 0 });
-    return (this.matChar = bodyMaterial({ uPaint: { value: this.u.uPaint.value.clone() }, uHead: z(), uTail: z(), uBrake: z(), uRev: z(), uHeat: z(), uFresh: z(), uChar: { value: 0.8 }, uEmber: { value: 0 } }, this.quality));
+    return (this.matChar = bodyMaterial({ uPaint: { value: this.u.uPaint.value.clone() }, uHead: z(), uTail: z(), uBrake: z(), uRev: z(), uHeat: z(), uFresh: z(), uChar: { value: 0.8 }, uEmber: { value: 0 }, uDecal: { value: blankDecals() }, uDcFlip: { value: new THREE.Vector2() }, uDcOn: { value: new THREE.Vector3() } }, this.quality));
   }
 
   /** Turn the body into a burst, collapsed shell. The burning is driven by update(st.char). */
@@ -237,7 +247,7 @@ class CarMesh {
     this.glow.visible = !u.uGhost.value && (u.uHead.value + u.uBrake.value + u.uRev.value > 0.02);
     if (this.spot) this.spot.intensity = 420 * u.uHead.value;
     const D = this.driver; D.mesh.visible = !this.burnt && !st?.hideDriver;
-    if (D.mesh.visible) D.update(dt, st && { accel: st.accel, steer: st.steer ?? st.wheels?.[0]?.steer ?? 0, air: st.air || 0, speed: st.speed || 0, boost: st.boost });
+    if (D.mesh.visible) D.update(dt, st && { accel: st.accel, steer: st.steer ?? st.wheels?.[0]?.steer ?? 0, air: st.air || 0, speed: st.speed || 0, boost: st.boost, honk: st.honk, drift: st.drift });
     let low = 0, touch = 0;
     for (let i = 0; i < 4; i++) {
       const w = st?.wheels?.[i], right = i & 1, y = w ? w.y : S.r - COM_H, bent = this.bent[i];
@@ -256,7 +266,7 @@ class CarMesh {
   get exhausts() { return this.shape.exhausts; }
 
   dispose() {
-    this.driver?.dispose();
+    this.driver?.dispose(); dropLivery(this.livery); this.livery = null;
     this.body.geo.dispose(); this.glass.geo.dispose(); this.wheels.geometry.dispose(); this.wheels.dispose(); if (this.hubs) { this.hubs.geometry.dispose(); this.hubs.dispose(); }
     this.glow.geometry.dispose(); this.ao?.geometry.dispose(); this.spot?.dispose();
     for (const m of [this.matBody, this.matGlass, this.matGlow, this.matAO, this.matChar]) m?.dispose();

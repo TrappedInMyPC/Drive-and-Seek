@@ -40,6 +40,20 @@ export function rng(seed) { // mulberry32
 // Cars and the characters who drive them (indices travel over the network: only ever append).
 export const CAR_COUNT = 12;
 export const DRIVERS = [
-  { name: 'Bolt' }, { name: 'Dolores' }, { name: 'Sir Crumb' }, { name: 'Moss' },
-  { name: 'Biscuit' }, { name: 'Captain Kelp' }, { name: 'Nana Turbo' }, { name: 'Gherkin' },
+  { name: 'Bolt', blurb: 'A worried toaster' },
+  { name: 'Dolores', blurb: 'A pigeon with her curlers in' },
+  { name: 'Sir Crumb', blurb: 'A croissant of noble birth' },
+  { name: 'Moss', blurb: 'A sleepy blob from the swamp' },
+  { name: 'Biscuit', blurb: 'A raccoon on roadworks duty' },
+  { name: 'Captain Kelp', blurb: 'A lobster far from the sea' },
+  { name: 'Nana Turbo', blurb: 'All perm, no brakes' },
+  { name: 'Gherkin', blurb: 'A gherkin who has seen things' },
+  { name: 'Argyle', blurb: 'A sock with a lot to say' },
+  { name: 'Barbara', blurb: 'An aerobics cactus with a balloon' },
+  { name: 'Admiral Wobble', blurb: 'A jellyfish who brought his own sea' },
+  { name: 'Morag', blurb: 'A highland cow on her eleventh test' },
+  { name: 'Little Harold', blurb: 'Eighty-four, still the baby' },
+  { name: 'Maestro Wheeze', blurb: 'An accordion with stage fright' },
+  { name: 'Mrs Rumbles', blurb: 'A small volcano, mostly calm' },
+  { name: 'Priscilla', blurb: 'An ostrich who copes by hiding' },
 ];

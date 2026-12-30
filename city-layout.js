@@ -1,7 +1,8 @@
 // The map. Metres; +x east, +z south. Every solid visual here comes with its collider.
-import { L } from './city-tex.js?v=myae73s4';
-import { kit, decompose, LampEnv, CONT } from './city-kit.js?v=myae73s4';
-import { extend } from './city-east.js?v=myae73s4';
+import { L } from './city-tex.js?v=myamfccv';
+import { kit, decompose, LampEnv, CONT } from './city-kit.js?v=myamfccv';
+import { extend } from './city-east.js?v=myamfccv';
+import { buildFun, FUN_CUTS } from './city-fun.js?v=myamfccv';
 
 export const HALF = 268; // the built area is [-192,268] x [-192,240]; river to the west, harbour to the south
 export const WATER_Y = -4.5, RIVER_Y = -2.4;
@@ -20,7 +21,7 @@ export function layout(B, D, R, data) {
     { r: [4.5, -26, 78, -18], c: .8 }, { r: [40, -18, 49, -12], c: .8 }, { r: [78, -58, 91, -14], c: .8 }, { r: [91, -36, 119, -28] },
     { r: [-192, 85.5, -146, 124.5], w: 1 }, { r: [-134, 85.5, -76, 124.5], w: 1 }, { r: [-64, 85.5, -12, 124.5], w: 1 }, { r: [12, 85.5, 64, 124.5], w: 1 },
     { r: [-146, 85.5, -134, 124.5], c: .7, w: 1 }, { r: [-76, 85.5, -64, 124.5], w: 1 }, { r: [-12, 85.5, 12, 124.5], c: .7, w: 1 },
-    { r: [64, 100, 90, 110], c: .8, w: 1 }, { r: [90, 100, 122, 110], w: 1 }, { r: [72, 110, 82, 116], c: .8, w: 1 }, { r: [76, 208, 132, 238], w: 1 },
+    { r: [64, 100, 90, 110], c: .8, w: 1 }, { r: [90, 100, 122, 110], w: 1 }, { r: [72, 110, 82, 116], c: .8, w: 1 }, { r: [76, 208, 132, 238], w: 1 }, ...FUN_CUTS,
   ];
   const inTun = (x, z) => (Math.abs(x) < 12 && Math.abs(z) < 28) || (x > 4 && x < 79 && z > -27 && z < -11) || (x >= 77.9 && x < 91.1 && z > -59 && z < -13) || (x > 63.9 && x < 90 && z > 99 && z < 117);
   for (let z = -24; z <= 24; z += 8) for (const x of [-2.4, 2.4]) strip(x, z, U + 4.6, .35, 2.6, 9, 1.1);
@@ -79,7 +80,7 @@ export function layout(B, D, R, data) {
   P(...B.ramp(122, 105, [-1, 0], 32, 10, 0, CB, { base: UB, e0: 5, e1: 5, L: L.concrete, t: 0xa9a59b }));
   for (const s of [99.7, 110.3]) B.jersey(90, 0, s, 121, 0, s); B.jersey(89.7, 0, 99.6, 89.7, 0, 110.4);
   for (const [x, z0, s] of [[-105, 85.5, 1], [-38, 85.5, 1], [38, 85.5, 1], [-105, 124.5, -1], [38, 124.5, -1], [-160, 124.5, -1]]) P([x, z0, 0], [x, z0 + s * 1.6, -.3], [x, z0 + s * 12.3, CB + .4], [x, z0 + s * 14.5, CB], [x, 105, CB]); // bank ramps
-  for (const [a, b] of [[-134, -76], [-64, -12], [12, 64]]) for (const z of [85.2, 124.8]) { const m = (a + b) / 2, g = 7; K.rail(a + 1, z, m - g, z); K.rail(m + g, z, b - 1, z); }
+  for (const [a, b] of [[-134, -76], [-64, -12], [12, 64]]) for (const z of [85.2, 124.8]) { const m = (a + b) / 2, g = 7; if (a === 12) { K.rail(13, z, 22.3, z); K.rail(29.7, z, 31, z); } else if (a === -134 && z < 100) { K.rail(-133, z, -126.5, z); K.rail(-116.5, z, -112, z); } else K.rail(a + 1, z, m - g, z); K.rail(m + g, z, b - 1, z); }
   for (const x of [-146, -134, -12, 12]) B.jersey(x, 0, 84.5, x, 0, 125.5);
   for (const x of [-140, -6, 6]) for (const z of [97.3, 112.7]) B.box(x - 2, CB - .3, z - .5, x + 2, -.7, z + .5, { L: L.concrete, t: 0xa39f95, skip: 'tb', top: false }); // bridge piers
   hide(-136.4, 93.6, E, 'Under West Bridge', -2.8); hide(-66.4, 93.6, W, 'Under the drawbridge', -2.8); hide(1.2, 116.4, E, 'Under Boulevard Bridge', -2.8); hide(-140, 105, W, 'Channel under West Bridge', CB);
@@ -151,8 +152,8 @@ export function layout(B, D, R, data) {
     P(...B.ramp(-106, -78, [0, -1], 23, 7.6, 0, 4.2, { base: -.1, L: L.dirt, sL: L.dirt, t: 0xc4baa8, sT: 0xaba08e, e0: 4, e1: 3 }), [-106, -108, 4.2], [-90, -109, 4.2], [-82.6, -114, 4.2], [-83.2, -120.6, 4.2], [-84, -121, 4.2]);
     P(...B.ramp(-84, -121, [-1, 0], 25, 7.6, 4.2, 8.2, { th: .5, L: L.wood, t: 0xb0a48e, sL: L.wood, sT: 0x8f7c62, e0: 3.5, e1: 3.5 }), [-116, -120, 8.2], [-118, -109, 8.2], [-104, -108, 8.2], [-92, -107, 8.2]);
     K.kicker(-90.5, -107, [1, 0], 9.3, 9, 1.5, 8.2);
-    for (const [a, b, c, d] of [[-124, -125, -84, -125], [-124, -125, -124, -101], [-124, -101, -84, -101]]) for (const h of [.5, 1]) B.beam([a, 8.2 + h, b], [c, 8.2 + h, d], .06, .06, { L: L.metal, t: 0xc9a13c }); // edge rail
-    B.colBox(-124, 8.2, -125.05, -84, 9.25, -124.95, false); B.colBox(-124.05, 8.2, -125, -123.95, 9.25, -101, false); B.colBox(-124, 8.2, -101.05, -84, 9.25, -100.95, false);
+    for (const [a, b, c, d] of [[-124, -125, -84, -125], [-124, -125, -124, -101], [-124, -101, -102.2, -101], [-96.4, -101, -84, -101]]) for (const h of [.5, 1]) B.beam([a, 8.2 + h, b], [c, 8.2 + h, d], .06, .06, { L: L.metal, t: 0xc9a13c }); // edge rail
+    B.colBox(-124, 8.2, -125.05, -84, 9.25, -124.95, false); B.colBox(-124.05, 8.2, -125, -123.95, 9.25, -101, false); B.colBox(-124, 8.2, -101.05, -102.2, 9.25, -100.95, false); B.colBox(-96.4, 8.2, -101.05, -84, 9.25, -100.95, false);
     // box culvert sections: a tight drive-through
     for (let i = 0; i < 3; i++) { const z = -97 + i * 3.6, x = -122.4, c = { L: L.concrete, t: 0xc2bdb1, sky: .5, skip: '' }; B.box(x - 1.9, 0, z, x - 1.6, 3, z + 3.4, { ...c, f: { w: { sky: 1 } } }); B.box(x + 1.6, 0, z, x + 1.9, 3, z + 3.4, { ...c, f: { e: { sky: 1 } } }); B.box(x - 1.9, 3, z, x + 1.9, 3.3, z + 3.4, { ...c, f: { t: { sky: 1 }, e: { sky: 1 }, w: { sky: 1 } } }); }
     P([-122.4, -83.6], [-122.4, -92], [-122.4, -99.2], [-116, -99.2]); hide(-122.4, -91.6, N, 'Culvert sections'); hide(-119, -118.5, E, 'Under the concrete frame'); P([-116, -107], [-119, -115]);
@@ -311,7 +312,7 @@ export function layout(B, D, R, data) {
     for (const s of [-6.2, 6.2]) { K.line(hx + s, 18, hx + s, -146, .12, Y); K.line(-146, hz + s, 100, hz + s, .12, Y); } K.dash(hx, 14, hx, -144, .16, 3, 4, Y); K.dash(-144, hz, 100, hz, .16, 3, 4, Y);
     // under the deck: lamps, parking, skate plaza
     for (let z = -2; z > -140; z -= 38) { K.lampBox(hx, Y - 1.06, z, .4, 1.6); data.lamps.push([hx, z, 13, 1]); } for (let x = -128; x < 96; x += 38) { K.lampBox(x, Y - 1.06, hz, 1.6, .4); data.lamps.push([x, hz, 13, 1]); }
-    const lx = -170.2, lz = -170.2; P([-140, -10], [-155, -10], [lx, -10], [lx, -58.5], [lx, -107.5], [lx, -134], [-166, -150], [-157, -157], [-150, -166], [-140, lz], [-90.5, lz], [-33.5, lz], [4.5, lz], [42.5, lz], [80, lz], [88, -167], [100, -160]); P([lx, -10], [lx, 8], [-172, 17]); P([-150, -157], [-140, -140]); P([-157, -157], [-150, -157]); P([-105, -140], [-105, -157], [-109.5, lz]); P([-35, -140], [-33.5, lz]);
+    const lx = -170.2, lz = -170.2; P([-140, -10], [-155, -10], [lx, -10], [lx, -58.5], [lx, -107.5], [lx, -134], [-166, -150], [-157, -157], [-150, -166], [-140, lz], [-90.5, lz], [-33.5, lz], [4.5, lz], [42.5, lz], [80, lz], [88, -167], [100, -160]); P([lx, -10], [lx, 8], [-172, 17]); P([-150, -157], [-140, -140]); P([-157, -157], [-150, -157]); P([-105, -140], [-105, -157], [-109.5, lz]); 
     hide(hx, 21, S, 'Under the highway ramp'); P([-172, 17], [hx, 20]); hide(-178.6, -58.5, E, 'Highway pillars west'); hide(-52.5, -178.6, S, 'Highway pillars north'); hide(-163, -112, S, 'Under the slip road'); P([lx, -115.5], [-165, -113]); hide(80, -174, E, 'Under the east ramp'); hide(20, -163, W, 'Under the north slip'); P([4.5, lz], [14, -166.5], [20, -163.4]);
     K.van(-177.6, -30, E, 0xa9aca2); K.van(-177.6, -88, E, 0xc3bda9); K.van(-71, -177.6, S, 0x969c94); K.bus(23.5, -176, E, 0x9aa294);
     K.kicker(-104, -178.6, [1, 0], 9, 4.6, 1.7); K.kicker(-178.8, -132, [0, 1], 9, 4.6, 1.7); for (const [x, z] of [[-118, -179], [-114, -179]]) K.crate(x, 0, z, 1.6, .2);
@@ -337,11 +338,11 @@ export function layout(B, D, R, data) {
   B.pad(146.2, -132, 165, -70, { r: 3 }); B.pad(146.2, -6, 165, 74.5, { r: 3 }); B.pad(146.2, 85, 165, 134, { r: 3 }); B.pad(-134, 146.2, -12.5, 165, { r: 3 }); B.pad(12.5, 146.2, 134, 165, { r: 3 });
   K.bld(148, -130, 163, -108, 13, 'brick', { shops: 'wn' }); K.bld(148, -101.5, 163, -72, 16, 'stucco', { shops: 'ws' }); K.bld(148, -4, 163, 26, 14, 'stone', { shops: 'wn', cav: [{ r: [148, 9, 163, 15] }] }); K.bld(148, 32, 163, 50, 11, 'brick', { shops: 'w' }); K.bld(148, 56, 163, 72.5, 17, 'ribbon', { shops: 'ws' }); K.bld(148, 87, 163, 109, 12, 'stucco', { shops: 'wn' }); K.bld(148, 115, 163, 132, 15, 'brick', { shops: 'ws' });
   P([158, -154], [168.5, -140], [168.5, -104.8], [168.5, -60], [168.5, -38], [168.5, -10], [168.5, 12], [168.5, 29], [168.5, 53], [168.5, 80], [168.5, 112], [168.5, 140], [166, 160], [160, 168.5], [140, 168.5]);
-  for (const z of [-104.8, 12, 29, 53, 80, 112]) P([140, z], [168.5, z]); P([140, -10], [168.5, -10]); P([140, 140], [168.5, 140]); P([140, -66], [155, -64], [168.5, -60]); hide(155, 12, E, 'Eastside arch'); hide(157, 53, W, 'Dyers Passage'); hide(156, -104.8, W, 'Kiln Passage');
+  for (const z of [-104.8, 12, 29, 53, 80, 112]) P([140, z], [168.5, z]); P([140, -10], [168.5, -10]); P([140, 140], [168.5, 140]); P([140, -66], [155, -64], [168.5, -65]); hide(155, 12, E, 'Eastside arch'); hide(157, 53, W, 'Dyers Passage'); hide(156, -104.8, W, 'Kiln Passage');
   for (const [x, z, a, b] of [[156, -108, 0, 1], [156, 26, 0, 1], [156, 50, 0, 1], [156, 109, 0, 1], [163, 40, 1, 0], [163, -86, 1, 0], [163, 98, 1, 0]]) K.wallLamp(x, 3.6, z, a, b);
   { // filling station
     const x0 = 149, x1 = 160, z0 = -52, z1 = -24; B.box(x0, 5, z0, x1, 5.9, z1, { L: L.metal, t: 0xd9d2be, skip: '' }); B.box(x0 - .05, 5.25, z0 - .05, x1 + .05, 5.6, z1 + .05, { L: L.paint, t: 0x4e6a5c, solid: false, skip: 'tb' }); for (const z of [-46, -38, -30]) { B.box(154.2, 0, z - .3, 154.8, 5, z + .3, { L: L.metal, t: 0xb9b4a6, skip: 'tb', top: false }); B.box(153.6, 0, z - 2.6, 155.4, .22, z + 2.6, { L: L.concrete, t: 0xcfc8b8 }); for (const s of [-1.6, 1.6]) { B.box(154, .22, z + s - .45, 155, 1.95, z + s + .45, { L: L.metal, t: 0xd8d3c4 }); B.box(153.97, 1.2, z + s - .3, 155.03, 1.7, z + s + .3, { L: L.glassA, solid: false, lamp: .3 }); } K.lampBox(151.5, 5, z, .6, 2, 1.5); K.lampBox(157.8, 5, z, .6, 2, 1.5); data.lamps.push([151.5, z, 9, 1], [157.8, z, 9, 1]); }
-    K.bld(160.5, -20, 166, -12.6, 4.4, 'ribbon', { shops: 'wn', gh: 4.4, clearRoof: 1 }); B.box(147.5, 0, -57.4, 148.3, 7, -56, { L: L.metal, t: 0x4e6a5c }); P([140, -38], [151, -38]); P([158.2, -38], [168.5, -38]); P([155, -64], [151.4, -55], [151, -38], [151, -21], [151, -10]); P([155, -64], [158.2, -55], [158.2, -38], [158.2, -23.5], [151, -21]); hide(162.5, -31, S, 'Behind the filling station'); P([168.5, -34], [163, -34]); K.van(163.8, -48, N, 0xc1baa6);
+    K.bld(160.5, -20, 166, -12.6, 4.4, 'ribbon', { shops: 'wn', gh: 4.4, clearRoof: 1 }); B.box(147.5, 0, -57.4, 148.3, 7, -56, { L: L.metal, t: 0x4e6a5c }); P([140, -38], [151, -38]); P([158.2, -38], [168.5, -38]); P([155, -64], [151.4, -55], [151, -38], [151, -21], [151, -10]); P([155, -64], [158.2, -55], [158.2, -38], [158.2, -23.5], [151, -21]); hide(162.5, -31, S, 'Behind the filling station'); P([168.5, -34], [163, -34]);
   }
   // south strip
   for (const [a, b, h, s, o] of [[-132, -108.2, 13, 'brick'], [-102, -72, 16, 'stone', { cav: [{ r: [-90, 148, -84, 163] }] }], [-66, -38, 12, 'stucco'], [-32, -13.5, 17, 'ribbon'], [13.5, 32, 14, 'brick'], [38, 72, 12, 'stone', { cav: [{ r: [52, 148, 58, 163] }] }], [78, 102, 15, 'stucco'], [108, 132, 13, 'brick']]) K.bld(a, 148, b, 163, h, s, { shops: 'n', ...(o || {}) });
@@ -352,7 +353,7 @@ export function layout(B, D, R, data) {
   B.box(-149.6, .1, 131, -147.6, 1.2, 139, { L: L.wood, t: 0xa58e70, sky: .3, lamp: .5 }); 
   B.pad(-157.5, -132, -146.2, -48, { r: 3 }); K.bld(-157, -130, -148, -112, 9, 'brick', { shops: 'e' }); K.bld(-157, -104, -148, -82, 6.4, 'stucco', { shops: 'e' }); for (const z of [-76, -67, -58]) K.tree(-151.8, z, 1.1); B.pad(-157.5, 6.5, -146.2, 62, { r: 3 }); K.bld(-157, 9, -148, 30, 8, 'stone', { shops: 'e' }); for (const z of [36, 45, 54]) K.tree(-151.8, z, 1.2); P([-140, -107.5], [-158, -107.5], [-166, -107.5], [-170.2, -107.5]);
   // north strip
-  B.pad(-100, -157.5, -44, -146.2, { r: 3 }); K.bld(-98, -157, -74, -148.4, 7, 'stucco', { shops: 's' }); K.bld(-68, -157, -46, -148.4, 9, 'brick', { shops: 's' }); B.pad(-26, -157.5, 60, -146.2, { r: 3 }); K.bld(-24, -157, 0, -148.4, 7, 'brick', { shops: 's' }); K.bld(12, -157, 32, -148.4, 8, 'stone', { shops: 's' }); for (const x of [38, 47, 56]) K.tree(x, -151.8, 1.1);
+  B.pad(-100, -157.5, -44, -146.2, { r: 3 }); K.bld(-98, -157, -74, -148.4, 7, 'stucco', { shops: 's', clearRoof: 1, gaps: [['w', -157, -148.4], ['e', -157, -148.4]] }); K.bld(-68, -157, -46, -148.4, 9, 'brick', { shops: 's', clearRoof: 1, gaps: [['w', -157, -148.4], ['e', -157, -148.4]] }); B.pad(-26, -157.5, 60, -146.2, { r: 3 }); K.bld(-24, -157, 0, -148.4, 7, 'brick', { shops: 's', clearRoof: 1, gaps: [['w', -157, -148.4], ['e', -157, -148.4]] }); K.bld(12, -157, 32, -148.4, 8, 'stone', { shops: 's', clearRoof: 1, gaps: [['w', -157, -148.4], ['e', -157, -148.4], ['s', 13.4, 32]] });
   B.pad(76, -157.5 + 6, 128, -146.2, { r: 2 }); for (let x = 82; x < 126; x += 9) K.tree(x, -148.6, 1.1); K.bld(150, -184, 171, -178, 5, 'factory', { shops: '', gh: 5, clearRoof: 1 }); K.kicker(-56, -136.6, [1, 0], 9, 4, 1.6);
 
   extend({ B, D, R, data, K, P, hide, par, CB, UB, env: envAt });
@@ -366,6 +367,8 @@ export function layout(B, D, R, data) {
     data.shelters.push([x, z, y]); B.push(x, 0, z, y); const m = { L: L.metal, t: 0x3f4648, skip: '' }; for (const a of [-2.3, 2.3]) for (const b of [-.6, .62]) B.box(a - .05, .1, b - .05, a + .05, 2.5, b + .05, { ...m }); B.box(-2.5, 2.5, -.95, 2.5, 2.62, .8, { ...m }); B.box(-1.7, .5, .2, 1.7, .56, .5, { L: L.wood, t: 0xa8937a, skip: '', solid: false }); K.lampBox(0, 2.5, 0, 2.2, .16, 1.2); B.pop();
   }
   for (const [x, z, yaw, t] of [[-65.5, -105, N, 0xb7b1a2], [65.5, -46, S, 0xc4beb0], [-135.5, 18, N, 0x9aa09a], [-120, -65.5, W, 0xc0b8a4], [-52, -74.6, E, 0x949a96], [50, 74.5, W, 0xb3ac9b], [-46, 135.6, E, 0xa9a698], [-135.5, -56, S, 0xaaa392]]) K.van(x, z, yaw, t);
+
+  buildFun({ B, D, R, data, K, P, hide, CB, UB });
 
   // ================= spawns =============================================================================
   data.spawns.seekers = []; for (const z of [-41, -14]) for (const [i, x] of [-114.4, -110.4, -99, -95].entries()) data.spawns.seekers.push({ pos: [x, .12, z === -41 ? (i % 2 ? -41 : -40) : -15], yaw: z === -41 ? S : S });

@@ -2,6 +2,9 @@
 import * as THREE from 'three';
 
 const VERT_HEAD = 'attribute vec4 aMat;\nattribute float aWear;\nvarying vec4 vMat;\nvarying float vWear;\nvarying vec3 vObj;\n#include <common>';
+// Decals: aDecal = u, v on a panel + slot (1 bonnet, 2 roof, 3 boot, 4 left, 5 right), worked out once from the undented body.
+export const DECAL_REGION = { sides: [0, 0, 1, 0.25], bonnet: [0, 0.27, 0.49, 0.36], boot: [0, 0.65, 0.49, 0.34], roof: [0.51, 0.27, 0.49, 0.72] };   // atlas, x y w h
+const RG = (k) => 'vec4(' + DECAL_REGION[k].map((v) => v.toFixed(3)).join(',') + ')';
 const VERT_BODY = '#include <begin_vertex>\nvMat = aMat; vWear = aWear; vObj = position;';
 const NOISE = `
 float h31(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -16,15 +19,20 @@ export function bodyMaterial(u, quality) {
   m.side = THREE.DoubleSide; m.shadowSide = THREE.BackSide;   // panels have an inside: plain dark lining
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace('#include <common>', VERT_HEAD).replace('#include <begin_vertex>', VERT_BODY);
+    s.vertexShader = s.vertexShader.replace('#include <common>', 'attribute vec3 aDecal; varying vec3 vDcl; uniform vec3 uDcOn;\n' + VERT_HEAD).replace('#include <begin_vertex>', VERT_BODY + ' vDcl = aDecal; if (aDecal.z < -.5 && dot(uDcOn, step(abs(vec3(1., 2., 3.) + aDecal.z), vec3(.2))) > .5) transformed = vec3(0.);');
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
-varying vec4 vMat; varying float vWear; varying vec3 vObj;
+varying vec4 vMat; varying float vWear; varying vec3 vObj; varying vec3 vDcl; uniform sampler2D uDecal; uniform vec2 uDcFlip; float gDec;
 uniform vec3 uPaint; uniform float uHead, uTail, uBrake, uRev, uHeat, uFresh, uChar, uEmber;
 float gBare, gBurn;${NOISE}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 { float paint = step(.5, vMat.x);
   diffuseColor.rgb = mix(diffuseColor.rgb, uPaint * vColor, paint);
+  { float ds = floor(vDcl.z + .5); vec2 du = vDcl.xy; if (ds > 4.5 && uDcFlip.x > .5) du.x = uDcFlip.y - du.x;   // stickers read the right way round on both sides
+    vec4 rg = ds > 3.5 ? ${RG('sides')} : ds > 2.5 ? ${RG('boot')} : ds > 1.5 ? ${RG('roof')} : ${RG('bonnet')};
+    vec4 dc = texture2D(uDecal, rg.xy + clamp(du, 0., 1.) * rg.zw); vec2 dm = step(vec2(0.), du) * step(du, vec2(1.));
+    gDec = dc.a * dm.x * dm.y * step(.5, ds) * paint * (gl_FrontFacing ? .97 : 0.);
+    vec3 dk = dc.rgb / max(dc.a, .004); diffuseColor.rgb = mix(diffuseColor.rgb, dk * dk * (dk * .305306 + .682171) * .86 + dk * .0107, gDec); }
   gBare = 0.;
   if (vWear > .02) {
     float a = n31(vObj * 9.), b = n31(vObj * vec3(38., 38., 9.));
@@ -40,7 +48,7 @@ float gBare, gBurn;${NOISE}`)
     vec3 soot = mix(vec3(.007, .0065, .006), vec3(.060, .038, .024), smoothstep(.55, .95, s2) * .7 + smoothstep(.6, .9, s1) * .3); diffuseColor.rgb = mix(diffuseColor.rgb, soot, gBurn); }
 }`)
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = clamp(vMat.y + gBare * .22 + smoothstep(-.02, -.30, vObj.y) * .16 * step(.5, vMat.x), .03, 1.); roughnessFactor = mix(roughnessFactor, .93, gBurn);`)
-      .replace('#include <metalnessmap_fragment>', `float metalnessFactor = mix(vMat.z, .75, gBare) * (1. - .85 * gBurn); if (!gl_FrontFacing && vMat.x > .5) { roughnessFactor = .85; metalnessFactor = 0.; }`)
+      .replace('#include <metalnessmap_fragment>', `float metalnessFactor = mix(vMat.z * (1. - .9 * gDec), .75, gBare) * (1. - .85 * gBurn); if (!gl_FrontFacing && vMat.x > .5) { roughnessFactor = .85; metalnessFactor = 0.; }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 { float id = floor(vMat.w * 10. + .5); float ok = 1. - smoothstep(.45, .8, vWear);
   if (id == 1.) totalEmissiveRadiance += vec3(1., .93, .80) * uHead * 7. * ok;

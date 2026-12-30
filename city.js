@@ -1,12 +1,13 @@
 // The city: physical world, visuals, light, breakable street furniture, navigation graph and minimap.
 import * as THREE from 'three';
-import { rng, clamp } from './config.js?v=myae73s4';
-import { makeTextures, L } from './city-tex.js?v=myae73s4';
-import { Builder, freeBuf, bakeMap, makeMaterial, makeSky } from './city-gfx.js?v=myae73s4';
-import { layout, HALF, WATER_Y, RIVER_Y } from './city-layout.js?v=myae73s4';
-import { Props, makeBlocker } from './city-props.js?v=myae73s4';
-import { Hazards, bridgeEdges } from './city-hazards.js?v=myae73s4';
-import { Breaks } from './city-break.js?v=myae73s4';
+import { rng, clamp } from './config.js?v=myamfccv';
+import { makeTextures, L } from './city-tex.js?v=myamfccv';
+import { Builder, freeBuf, bakeMap, makeMaterial, makeSky } from './city-gfx.js?v=myamfccv';
+import { layout, HALF, WATER_Y, RIVER_Y } from './city-layout.js?v=myamfccv';
+import { Props, makeBlocker } from './city-props.js?v=myamfccv';
+import { Hazards, bridgeEdges } from './city-hazards.js?v=myamfccv';
+import { Breaks } from './city-break.js?v=myamfccv';
+import { Fun, FUN_ZONES, RAIL, BOWL, SAW } from './city-fun.js?v=myamfccv';
 
 const tick = () => new Promise(r => setTimeout(r));
 
@@ -52,6 +53,7 @@ function buildGraph(paths, floorY) { // merge shared points, split where lines m
 }
 
 const ZONES = [ // x0,z0,x1,z1,name,(minY,maxY)
+  ...FUN_ZONES,
   [-12, -62, 12, 62, 'Boulevard Underpass', -9, -1], [4, -27, 78, -11, 'Service Tunnel', -9, -1], [78, -59, 119, -13, 'Car Park Basement', -9, -1], [64, 99, 122, 117, 'Storm Drain', -9, -.6], [-192, 85, 64, 125, 'Storm Channel', -9, -.4],
   [80, -58, 130, -14, 'Car Park Roof', 11, 40], [80, -58, 130, -14, 'Car Park Upper Decks', 3, 11], [76, -64, 134, -7, 'Ladder Street Car Park'], [-146, 242, -70, 262, 'Ferry Car Deck', 0, 40], [76, 207, 132, 239, 'Dry Dock', -9, 40], [203, -186, 262, -80, 'Rail Yard'], [203, -80, 262, 73, 'Stadium'], [203, 87, 262, 190, 'Demolition Zone'],
   [-192, 202, -146, 242, 'Boat Yard'], [-146, 202, -74, 242, 'Ferry Quay'], [-74, 202, -12, 242, 'Container Quay'], [-12, 202, 76, 242, 'Transit Sheds'], [132, 202, 262, 242, 'Lighthouse Plaza'], [189, -186, 203, 190, 'Eastway'], [-192, 189, 262, 203, 'Dock Road'], [-77, 76, -63, 134, 'Drawbridge', -.6, 40],
@@ -76,8 +78,8 @@ function makeWalks(B, floorY, data) {
   for (const z of [-70, 0, 70]) add(true, rect(-14.1, z - 8.2, 14.1, z + 8.2));
   add(true, [[-116, -31], [-108, -40], [-96, -41], [-89, -34], [-91, -16], [-100, -11.6], [-112, -13]]); add(true, [[14, -33], [32, -33], [34, -10], [31, -8.6], [15.5, -8.6]]); add(true, [[35, -32], [47, -31], [47, -14], [36, -9]]); add(true, [[-104, 21], [-99, 24], [-99, 38], [-110, 39], [-110, 21]]);
   add(true, rect(219.5, -167, 225.5, -125), 1); add(true, rect(235.5, -167, 241.5, -125), 1); add(true, rect(204.6, -71, 260, -62)); add(true, rect(205, 57.5, 260, 70)); add(true, [[222, -44], [244, -44], [244, 40], [222, 40]]);
-  add(true, rect(-184, 203.5, -154, 236)); add(true, rect(-107.5, 203.5, -92, 222)); add(true, rect(146, 203.8, 190, 226)); add(true, rect(200, 224, 254, 229)); add(true, rect(224, 204, 252, 226)); add(true, rect(10, 203.5, 50, 237)); add(true, rect(-133, 245, -120, 258), 1); add(true, rect(134, 204, 138, 236)); add(true, rect(171, -70, 187, -61));
-  add(false, [[190.6, -174], [190.6, -80]]); add(false, [[-181, 203.4], [-14, 203.4]]); return out;
+  add(true, rect(-184, 207.4, -154, 236)); add(true, rect(-126, 206.3, -92.6, 221)); add(true, rect(146.5, 223.6, 190, 227)); add(true, rect(202, 223, 219.6, 232)); add(true, rect(222.6, 208.4, 251.4, 228.4)); add(true, rect(10, 207, 14.6, 237)); add(true, rect(-133, 245, -120, 258), 1); add(true, rect(134, 207.4, 137.6, 236)); add(true, rect(171, -70, 187, -61));
+  add(false, [[190.6, -174], [190.6, -80]]); add(false, [[-168, 201.2], [-14, 201.2]]); return out;
 }
 
 function drawMinimap(data, graph) {
@@ -89,6 +91,7 @@ function drawMinimap(data, graph) {
   line((a, b) => a[1] < .5 && b[1] < .5 && a[1] > -1 && b[1] > -1, '#6a747d', 5);
   for (const v of [-140, -70, 70, 140]) { r(v - 6, -140, v + 6, 140, '#7a848d'); } for (const v of [-140, -70, 0, 140]) r(-140, v - 6, 140, v + 6, '#7a848d'); r(-180, 64, 76, 76, '#7a848d'); r(-12, -140, 12, 202, '#7a848d'); r(190, -184, 202, 202, '#7a848d'); r(-186, 190, 262, 202, '#7a848d'); for (const x of [-140, 140]) r(x - 6, 140, x + 6, 196, '#7a848d'); for (const z of [-65, 80, 140]) r(140, z - 6, z === 140 ? 196 : 262, z + 6, '#7a848d');
   for (const [x0, z0, x1, z1, h] of data.plan) { const s = clamp(150 + h * 1.6, 150, 235) | 0; r(x0, z0, x1, z1, `rgb(${s * .80 | 0},${s * .78 | 0},${s * .74 | 0})`); g.strokeStyle = 'rgba(20,24,28,.55)'; g.lineWidth = 1; g.strokeRect(X(x0), X(z0), (x1 - x0) * k, (z1 - z0) * k); }
+  { const [a, b, c, d] = BOWL.r; r(a, b, c, d, '#7f8a86'); r(a + 5, b + 4, c - 5, d - 4, '#59635f'); r(251, 210.4, 255, 215.8, '#b7a98e'); r(251, 221.4, 255, 228, '#b7a98e'); r(13.4, -148.5, 32, -142.8, '#b7a98e'); r(SAW.x - 3, 85.7, SAW.x + 3, 124.3, '#d9b04a'); r(-60, 246, -48, 258, '#9a8f7c'); r(10, 246, 34, 258, '#9a8f7c'); for (const x of [-45, -26, -7]) r(x, 247, x + 13, 257, '#77706a'); g.setLineDash([3, 2]); g.strokeStyle = '#e6dcc4'; g.lineWidth = 2; g.beginPath(); g.moveTo(X(RAIL.x0), X(RAIL.z)); g.lineTo(X(RAIL.x1), X(RAIL.z)); g.stroke(); g.setLineDash([]); }
   r(80, -58, 130, -14, '#a9a598'); line((a, b) => a[1] < -1 || b[1] < -1, 'rgba(120,190,230,.55)', 3); line((a, b) => a[1] > 1 || b[1] > 1, '#d9b04a', 4);
   return c;
 }
@@ -123,7 +126,7 @@ export async function buildCity(ctx, { seed = 7, onProgress = () => {} } = {}) {
     const sm = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), dep = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); // leaves cut dappled shadows
     dep.onBeforeCompile = s => { s.uniforms.uN = { value: tex.N }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vLf;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLf = uv;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vLf; uniform sampler2D uN;').replace('#include <alphatest_fragment>', 'if (texture2D(uN, vLf).b < .5 || fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.99, 78.23))) * 43758.5) < .55) discard;'); };
     for (const m of leaves) m.customDepthMaterial = dep;
-    if (q !== 'high') { const m = proxyMesh = new THREE.Mesh(B.proxy(), sm); m.castShadow = true; m.renderOrder = -5; root.add(m); }
+    if (q !== 'high') { const m = proxyMesh = new THREE.Mesh(B.proxy(), sm); m.castShadow = true; m.renderOrder = -5; m.onBeforeShadow = () => m.geometry.setDrawRange(0, Infinity); m.onBeforeRender = () => m.geometry.setDrawRange(0, 0); root.add(m); }
   }
   // glass noise barrier
   { const p = [], n = []; for (const [x0, z0, x1, z1, a, b] of data.glass) { const nx = z1 - z0, nz = -(x1 - x0), l = Math.hypot(nx, nz); for (const v of [[x0, a, z0], [x1, a, z1], [x1, b, z1], [x0, a, z0], [x1, b, z1], [x0, b, z0]]) { p.push(...v); n.push(nx / l, 0, nz / l); } }
@@ -158,27 +161,28 @@ export async function buildCity(ctx, { seed = 7, onProgress = () => {} } = {}) {
   const graph = buildGraph(data.paths, floorY), fix = s => ({ ...s, pos: [s.pos[0], floorY(s.pos[0], s.pos[2], s.pos[1]), s.pos[2]] });
   const spawns = { seekers: data.spawns.seekers.map(fix), hiders: data.spawns.hiders.map(fix), menu: fix(data.spawns.menu) }, hideSpots = data.hides.map(fix);
   onProgress(.92); await tick(); T.graph = performance.now() - t0;
-  const props = new Props({ ctx, root, B, mat, L, R: rng(seed * 104729 + 3), floorY, count: low ? 150 : q === 'med' ? 230 : 330, avoid: [...spawns.seekers, ...spawns.hiders, spawns.menu, ...hideSpots], graph, lvl, data });
+  const props = new Props({ ctx, root, B, mat, L, R: rng(seed * 104729 + 3), floorY, count: low ? 157 : q === 'med' ? 237 : 337, avoid: [...spawns.seekers, ...spawns.hiders, spawns.menu, ...hideSpots], graph, lvl, data });
   T.props = performance.now() - t0;
-  const hazards = new Hazards({ ctx, root, mat, L, lvl }), bridge = bridgeEdges(graph), walks = makeWalks(B, floorY, data), breaks = new Breaks({ ctx, root, mat, B, data, floorY, lvl, proxy: proxyMesh });
+  const hazards = new Hazards({ ctx, root, mat, L, lvl }), bridge = bridgeEdges(graph), walks = makeWalks(B, floorY, data), fun = new Fun({ ctx, root, mat, lvl, data, U, graph }), breaks = new Breaks({ ctx, root, mat, B, data, floorY, lvl, proxy: proxyMesh });
 
   const lx = new THREE.Vector3(), ly = new THREE.Vector3(), v = new THREE.Vector3(); lx.crossVectors(new THREE.Vector3(0, 1, 0), sunDir).normalize(); ly.crossVectors(sunDir, lx).normalize();
+  hazards.list.push(...fun.hazards); hazards.carriers.push(...fun.carriers);
   const city = {
     half: HALF, spawns, hideSpots, graph, minimap: drawMinimap(data, graph), sunDir, sun, killY: -9.5, floorY, props, id: 'city',
-    hazards: hazards.list, carriers: hazards.carriers, walks, edgeOpen: bridge.open, nextOpen: bridge.next, bridgeEdges: bridge.set,
-    preStep(H, clock) { hazards.preStep(H, clock); breaks.preStep(H); },
+    hazards: hazards.list, carriers: hazards.carriers, walks, fun, edgeOpen: (i, c) => bridge.open(i, c) && fun.open(i, c), nextOpen: (i, c) => Math.max(bridge.next(i, c), fun.next(i, c)), bridgeEdges: bridge.set,
+    preStep(H, clock) { hazards.preStep(H, clock); fun.preStep(H, clock); breaks.preStep(H); },
     breaks, testSmash: (p, v, h, y) => breaks.testSmash(p, v, h, y), breakBay: (id, o) => breaks.breakBay(id, o), setBroken: ids => breaks.setBroken(ids), resetBreaks: () => breaks.reset(), onBreak: fn => breaks.onBreak(fn),
     areaName(x, z, y = 0) { for (const a of ZONES) if (x >= a[0] && x <= a[2] && z >= a[1] && z <= a[3] && y >= (a[5] ?? -1.2) && y < (a[6] ?? 99)) return a[4]; return x < -76 ? 'West Ring' : x > 76 ? 'East Ring' : z < 0 ? 'North Ring' : 'South Ring'; },
     // 0 = open sky, 1 = deep inside a tunnel or building
     indoor(x, y, z) { return y < -.6 && data.inTun(x, z) ? 1 - data.tunEnv.at(x, y, z, 0, 1, 0)[0] : 0; },
     outOfBounds: (x, y, z) => y < -9.5 || x < -210 || x > 298 || z < -212 || z > 300 || (y < -1.6 && (x < -188 || z > 240.6)),
-    postStep(H) { props.postStep(H); breaks.postStep(H); }, sync(a) { props.sync(a); hazards.sync(a); breaks.sync(a); },
+    postStep(H) { props.postStep(H); breaks.postStep(H); }, sync(a) { props.sync(a); hazards.sync(a); fun.sync(a); breaks.sync(a); },
     update(dt, f) {
-      uTime.value += dt; props.update(dt, f); breaks.update(dt); const ts = 2 * SR / SM, a = Math.round(f.dot(lx) / ts) * ts, b = Math.round(f.dot(ly) / ts) * ts, c = f.dot(sunDir);
+      uTime.value += dt; props.update(dt, f); fun.cull(f); breaks.update(dt); const ts = 2 * SR / SM, a = Math.round(f.dot(lx) / ts) * ts, b = Math.round(f.dot(ly) / ts) * ts, c = f.dot(sunDir);
       v.copy(lx).multiplyScalar(a).addScaledVector(ly, b).addScaledVector(sunDir, c); sun.target.position.copy(v); sun.position.copy(v).addScaledVector(sunDir, 230); U.uFocus.value.set(f.x, f.z, SR, f.y); sun.target.updateMatrixWorld();
     },
     resetProps() { props.reset(); },
-    dispose() { breaks.dispose(); props.dispose(); hazards.dispose(); for (const c of colliders) physics.removeCollider(c, false); scene.remove(root); root.traverse(o => { o.geometry?.dispose(); o.material?.dispose?.(); o.customDepthMaterial?.dispose(); if (o.isInstancedMesh) o.dispose(); }); root.clear(); colliders.length = 0; tex.A.dispose(); tex.B?.dispose(); tex.N.dispose(); bake.tex.dispose(); env.dispose(); cube.dispose(); sun.shadow.map?.dispose(); sun.dispose(); scene.background = old.bg; scene.environment = old.env; scene.fog = old.fog; },
+    dispose() { breaks.dispose(); props.dispose(); hazards.dispose(); fun.dispose(); for (const c of colliders) physics.removeCollider(c, false); scene.remove(root); root.traverse(o => { o.geometry?.dispose(); o.material?.dispose?.(); o.customDepthMaterial?.dispose(); if (o.isInstancedMesh) o.dispose(); }); root.clear(); colliders.length = 0; tex.A.dispose(); tex.B?.dispose(); tex.N.dispose(); bake.tex.dispose(); env.dispose(); cube.dispose(); sun.shadow.map?.dispose(); sun.dispose(); scene.background = old.bg; scene.environment = old.env; scene.fog = old.fog; },
     stats: { timings: T, colliders: colliders.length, canopy: data.canopy },
   };
   city.update(0, new THREE.Vector3(...spawns.menu.pos)); T.total = performance.now() - t0; onProgress(1); return city;

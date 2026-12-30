@@ -1,5 +1,5 @@
 // Construction kit on top of the Builder: buildings, cavities, decks, trees, vehicles, street furniture that never moves.
-import { L } from './city-tex.js?v=myae73s4';
+import { L } from './city-tex.js?v=myamfccv';
 
 export const BRICKS = [0xa18474, 0xab917a, 0x86706a, 0xb8a58c, 0x907a70, 0xad9888];
 export const STONES = [0xd8c9a8, 0xcfc3ae, 0xc2b8a4, 0xdccfb4];
@@ -121,7 +121,7 @@ export function kit(B, D, R, data) {
     }
     if (style === 'brick' || style === 'stone') { const q = { L: L.plain, t: S.trim, solid: false, skip: 'tb', lvl: 1 }; for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) B.box(x - .1 - (x === x1 ? .5 : 0), gh + .28, z - .1 - (z === z1 ? .5 : 0), x + .1 + (x === x0 ? .5 : 0), h - .28, z + .1 + (z === z0 ? .5 : 0), { ...q }); }
     // shop furniture: signs + awnings
-    if (style !== 'glass' && style !== 'factory') for (const k of sides) {
+    if (style !== 'glass' && style !== 'factory') for (const k of sides) { if ((o.flush || '').includes(k)) continue;
       const len = k === 'n' || k === 's' ? w : d, n = Math.max(1, Math.round(len / 4)), st = len / n;
       for (let i = 0; i < n; i++) {
         const c = (k === 'n' || k === 's' ? x0 : z0) + st * (i + .5), roll = R(), r2 = R(), sg = R() * 16 | 0, cl = pick(CLOTH);

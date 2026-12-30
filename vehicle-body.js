@@ -1,7 +1,7 @@
 // Car body surfaces. Built in ground space (y = 0 is the road) and shifted by COM_H at the end. Nose at -Z.
 import * as THREE from 'three';
-import { STYLES, COM_H, PANELS } from './vehicle-styles.js?v=myae73s4';
-import { FACES } from './vehicle-faces.js?v=myae73s4';
+import { STYLES, COM_H, PANELS } from './vehicle-styles.js?v=myamfccv';
+import { FACES } from './vehicle-faces.js?v=myamfccv';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), lerp = (a, b, t) => a + (b - a) * t, sm = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 const D2R = Math.PI / 180;
@@ -182,6 +182,7 @@ export function shapeOf(style) {
     const y = g.yT(0) - 0.38 - g.low, z = g.seat, roof = g.open ? 1.24 : H - g.roofDrop * 0.5 - 0.05, k = clamp((roof - y) / 1.0, 0.62, 0.98), x = Math.min(0.38, lerp(g.bF, g.rF, 0.62) - 0.27 * k - 0.03);
     g.seat3 = { x, y, z, k, wheel: [-x, y + 0.35 * k + 0.03, z - 0.44] };
   }
+  g.decal = decalFit(g, style);
   const [d0, d1] = g.door, Y = -COM_H;
   g.hinge = (i) => [ // axis o + axis, how acceleration and wind push it, rest angle while loose
     { o: [g.X(g.zFs, 0.4) - 0.05, 0.42 + Y, g.zFs], axis: [0.12, 0, -1], k: [0.3, -0.5, 0], wind: 0.012, rest: 0.16, max: 0.34 },
@@ -194,6 +195,26 @@ export function shapeOf(style) {
     null, null][i] || { o: [0, 0, 0], axis: [0, 1, 0], k: [0, 0, 0], wind: 0, rest: 0, max: 0.1 };
   g.exhausts = g.exh.map(([x, y]) => [x, y + Y, g.zTail - (style === 2 || style === 1 ? 0.02 : 0.03)]);
   return (shapes[style] = g);
+}
+
+/** Where stickers go on each car, in metres of ground space. Slots: 1 bonnet, 2 roof, 3 boot, 4/5 left/right side.
+ *  Every slot gives a panel size (w, h), the free middle for badges, and a projection from a rest position to u, v (0..1, v down). */
+function decalFit(g, style) {
+  const f = {}, H = g.S.H;
+  { // sides: between the arches, or the blind box of the van
+    const van = !!g.bbox, zc = van ? 1.02 : (g.zf + g.zr) / 2, z0 = g.zFs, L = g.zRs - g.zFs, y0 = van ? 1.29 : g.yB(zc) + (g.yT(zc) - g.yB(zc)) * ({ 7: 0.42, 9: 0.375 }[style] || 0.17), y1 = van ? H - 0.20 : g.yT(zc) - g.rr * 0.30, h = y1 - y0;
+    f.sides = { w: L, h, cx: zc - z0, free: van ? 2.05 : g.zr - g.zf - g.Ra * 2 - 0.10, map: (p) => [(p[2] - z0) / L, (y1 - p[1]) / h, p[0] < 0 ? 4 : 5] };
+  }
+  { // bonnet: read from in front, top towards the windscreen
+    const w = g.bw * 1.94, a = g.front.edge(0) + 0.05, b = g.zA - 0.10, h = b - a; f.bonnet = { w, h, cx: w / 2, free: w, map: (p) => [0.5 - p[0] / w, (b - p[2]) / h, 1] };
+  }
+  if (!g.open) { // roof: read from behind
+    const w = (g.rF + g.rR) * 0.92, a = style === 7 ? 0.29 : g.zB + 0.10, b = g.zC - 0.08, h = b - a; /* the rally car's roof scoop comes first */ f.roof = { w, h, cx: w / 2, free: w, map: (p) => [0.5 + p[0] / w, (p[2] - a) / h, 2] };
+  }
+  const back = { 1: [0, 1.06, 0.60, 0.955], 2: [0, 1.36, 0.66, 1.085], 9: [0, 1.00, 0.67, 0.985], 10: [0, 1.36, 0.79, 1.085], 11: [-0.565, 0.36, 0.70, 1.12] }[style];
+  if (back) { const [cx, w, y0, y1] = back, h = y1 - y0; f.boot = { w, h, cx: w / 2, free: w, tail: true, map: (p) => [0.5 + (p[0] - cx) / w, (y1 - p[1]) / h, 3] }; }
+  else { const w = g.bw * 1.94, a = style === 6 ? 1.68 : Math.max(g.zD + 0.05, g.zDeck ?? -9) + 0.01, b = g.rear.edge(0) - 0.03, h = b - a; f.boot = { w, h, cx: w / 2, free: w, map: (p) => [0.5 + p[0] / w, (p[2] - a) / h, 3] }; }
+  return f;
 }
 
 // ---------------------------------------------------------------- materials (linear colour, paint, rough, metal, lamp id)
@@ -211,9 +232,9 @@ export const M = {
 };
 
 export class Builder {
-  constructor() { this.parts = Array.from({ length: PANELS.length + 1 }, () => ({ pos: [], key: [], mat: [], idx: [] })); this.panes = []; }
+  constructor() { this.parts = Array.from({ length: PANELS.length + 1 }, () => ({ pos: [], key: [], mat: [], idx: [], dec: [] })); this.panes = []; }
   /** Grid patch. fn(u, v) with u, v taken from arrays (or counts for 0..1). out = reference point the surface faces away from. */
-  patch(fn, us, vs, mat, { panel = -1, group = 'a', mirror = false, away = null, inward = false, flange = null, depth = 0.028, radial = null, solid = false } = {}) {
+  patch(fn, us, vs, mat, { panel = -1, group = 'a', mirror = false, away = null, inward = false, flange = null, depth = 0.028, radial = null, solid = false, decal = null } = {}) {
     const arr = (n) => (Array.isArray(n) ? n : Array.from({ length: n + 1 }, (_, i) => i / n)); us = arr(us); vs = arr(vs);
     const run = (sx, pan) => {
       const P = this.parts[pan < 0 ? PANELS.length : pan], base = P.pos.length / 3, nu = us.length, nv = vs.length, pts = [];
@@ -234,7 +255,7 @@ export class Builder {
           const m = [0, 1, 2].map((q) => (a[q] + b[q] + c[q] + d[q]) / 4 - (q ? o[q] : o[0] * sx)), h = m[0] * A[0] + m[1] * A[1] + m[2] * A[2]; k += (uy * vz - uz * vy) * (m[0] - A[0] * h) + (uz * vx - ux * vz) * (m[1] - A[1] * h) + (ux * vy - uy * vx) * (m[2] - A[2] * h); }
         s = k >= 0 ? 1 : -1; }
       if (inward) s = -s;
-      this._push(P, pts, mat, group);
+      this._push(P, pts, mat, group, decal);
       for (let i = 0; i < nu - 1; i++) for (let j = 0; j < nv - 1; j++) { const a = base + i * nv + j, b = a + nv, c = b + 1, d = a + 1; if (s > 0) P.idx.push(a, b, c, a, c, d); else P.idx.push(a, c, b, a, d, c); }
       if (flange) { // folded edges: the dark line you see in a panel gap
         const l = 1 / (Math.hypot(ax, ay, az) || 1), rev = s * l;
@@ -249,7 +270,7 @@ export class Builder {
     if (mirror) run(-1, panel === 5 ? 4 : panel === 7 ? 6 : panel);
     return this;
   }
-  _push(P, pts, mat, group) { const f = mat.f; for (const p of pts) { P.pos.push(p[0], p[1], p[2]); P.key.push(group); P.mat.push(mat); } }
+  _push(P, pts, mat, group, decal) { for (const p of pts) { const d = decal && (mat.p || decal.any) ? decal(p) : null; if (d) P.dec.push(d[0], d[1], d[2]); else P.dec.push(0, 0, 0); P.pos.push(p[0], p[1], p[2]); P.key.push(group); P.mat.push(mat); } }
   /** Solid from a list of convex-ish rings (loft), used for small parts. */
   box(cx, cy, cz, hx, hy, hz, mat, { panel = -1, mirror = false, rx = 0, taper = 1, group } = {}) {
     const c = Math.cos(rx), s = Math.sin(rx), f = (x, y, z) => { const k = y > 0 ? taper : 1, X = x * hx * k, Y = y * hy, Z = z * hz * k; return [cx + X, cy + Y * c - Z * s, cz + Y * s + Z * c]; };
@@ -267,9 +288,9 @@ export class Builder {
   }
 
   finish(dy = -COM_H) {
-    const n = this.parts.reduce((a, p) => a + p.pos.length / 3, 0), pos = new Float32Array(n * 3), col = new Float32Array(n * 3), mat = new Float32Array(n * 4), weld = new Uint32Array(n), ranges = []; const idx = [], map = new Map(); let o = 0, canon = 0;
+    const n = this.parts.reduce((a, p) => a + p.pos.length / 3, 0), pos = new Float32Array(n * 3), col = new Float32Array(n * 3), mat = new Float32Array(n * 4), weld = new Uint32Array(n), dec = new Float32Array(n * 3), ranges = []; const idx = [], map = new Map(); let o = 0, canon = 0;
     this.parts.forEach((P, pi) => {
-      const c = P.pos.length / 3; ranges.push([o, o + c]);
+      const c = P.pos.length / 3; ranges.push([o, o + c]); dec.set(P.dec, o * 3);
       for (let i = 0; i < c; i++) {
         const x = P.pos[i * 3], y = P.pos[i * 3 + 1], z = P.pos[i * 3 + 2], m = P.mat[i], k = o + i;
         pos[k * 3] = x; pos[k * 3 + 1] = y + dy; pos[k * 3 + 2] = z; col.set(m.c, k * 3); mat[k * 4] = m.p; mat[k * 4 + 1] = m.r; mat[k * 4 + 2] = m.m; mat[k * 4 + 3] = (m.e || 0) / 10;
@@ -279,7 +300,7 @@ export class Builder {
     });
     // drop zero-area triangles
     const keep = []; for (let i = 0; i < idx.length; i += 3) { const a = idx[i] * 3, b = idx[i + 1] * 3, c = idx[i + 2] * 3; const ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2], vx = pos[c] - pos[a], vy = pos[c + 1] - pos[a + 1], vz = pos[c + 2] - pos[a + 2]; if (Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) > 1e-9) keep.push(idx[i], idx[i + 1], idx[i + 2]); }
-    const t = { count: n, pos, col, mat, weld, canon, ranges, index: n > 65535 ? new Uint32Array(keep) : new Uint16Array(keep), nrm: new Float32Array(n * 3) };
+    const t = { count: n, pos, col, mat, dec, weld, canon, ranges, index: n > 65535 ? new Uint32Array(keep) : new Uint16Array(keep), nrm: new Float32Array(n * 3) };
     const A = new Float32Array(canon * 3), I = t.index;
     for (let i = 0; i < I.length; i += 3) { const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3; const ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2], vx = pos[c] - pos[a], vy = pos[c + 1] - pos[a + 1], vz = pos[c + 2] - pos[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; for (let k = 0; k < 3; k++) { const w = weld[I[i + k]] * 3; A[w] += x; A[w + 1] += y; A[w + 2] += z; } }
     for (let i = 0; i < n; i++) { const w = weld[i] * 3, l = 1 / (Math.hypot(A[w], A[w + 1], A[w + 2]) || 1); t.nrm[i * 3] = A[w] * l; t.nrm[i * 3 + 1] = A[w + 1] * l; t.nrm[i * 3 + 2] = A[w + 2] * l; }
@@ -289,11 +310,12 @@ export class Builder {
 }
 
 // ---------------------------------------------------------------- the body
+const INNER = Object.assign(() => [0, 0, -9], { any: true });   // linings: dents push them further than the skin, so they never poke through
 export function buildBody(style, quality) {
   const g = shapeOf(style), S = g.S, q = quality === 'low' ? 0.5 : quality === 'med' ? 0.8 : 1.15, low = quality === 'low', n = (k, min = 1) => Math.max(min, Math.round(k * q));
   const B = new Builder(), G = new Builder(), lamps = [];
   const span = (a, b, k) => Array.from({ length: k + 1 }, (_, i) => lerp(a, b, i / k));
-  const GAP = 0.0055;
+  const GAP = 0.0055, DS = g.decal.sides.map, DB = g.decal.bonnet.map, DR = g.decal.roof?.map, DT = g.decal.boot.map;
 
   // ---- side skin
   const vrow = [...span(0, 0.72, n(9, 4)), ...span(0.72, 1, n(6, 2)).slice(1)], top = low ? [2] : [1.5, 2];
@@ -305,7 +327,7 @@ export function buildBody(style, quality) {
     const na = n(18, 9); for (let i = 0; i <= na; i++) { const a = Math.PI * (1 - i / na); push(zc + Ra * Math.cos(a), cy + Ra * Math.sin(a)); }
     for (let i = 0; i <= k1; i++) push(lerp(zc + Ra, z1, i / k1), null);
     const yb = (c) => (c[1] === null ? g.yB(c[0]) : Math.max(c[1], g.yB(c[0])));
-    B.patch((i, v) => g.side(cols[i][0], v, yb(cols[i])), cols.map((_, i) => i), [...vrow, ...top], M.paint, { mirror: true, group: 'skin', flange: fl });
+    B.patch((i, v) => g.side(cols[i][0], v, yb(cols[i])), cols.map((_, i) => i), [...vrow, ...top], M.paint, { mirror: true, group: 'skin', flange: fl, decal: DS });
     // arch lip and wheel well
     const ang = Array.from({ length: na + 1 }, (_, i) => Math.PI * (1 - i / na)), pt = (a) => [zc + Ra * Math.cos(a), cy + Ra * Math.sin(a)];
     const mould = !!g.mould;
@@ -324,14 +346,14 @@ export function buildBody(style, quality) {
   wing(g.zFs, d0 - GAP, g.zf, 'lr'); wing(d1 + GAP, g.zRs, g.zr, 'lr');
   // rocker under the door, and the door itself
   const sillV = 0.17;
-  B.patch((z, v) => g.side(z, v), span(d0 - GAP, d1 + GAP, n(8, 3)), [0, sillV * 0.5, sillV], M.paint, { mirror: true, group: 'skin', flange: 't' });
+  B.patch((z, v) => g.side(z, v), span(d0 - GAP, d1 + GAP, n(8, 3)), [0, sillV * 0.5, sillV], M.paint, { mirror: true, group: 'skin', flange: 't', decal: DS });
   B.patch((z, k) => { const p = g.side(z, 0); return [p[0] - [-0.016, -0.022, 0.02][k], p[1] + [0.055, -0.005, -0.035][k], z]; }, span(g.zf + g.Ra + 0.01, g.zr - g.Ra - 0.01, n(8, 3)), [0, 1, 2], M.black, { mirror: true, group: 'skirt' });
   const doorRows = [sillV + 0.012, ...vrow.filter((v) => v > sillV + 0.05), ...top];
-  B.patch((z, v) => g.side(z, v), span(d0 + GAP, d1 - GAP, n(12, 5)), doorRows, M.paint, { mirror: true, panel: 5, group: 'skin', flange: 'lrb' });
+  B.patch((z, v) => g.side(z, v), span(d0 + GAP, d1 - GAP, n(12, 5)), doorRows, M.paint, { mirror: true, panel: 5, group: 'skin', flange: 'lrb', decal: DS });
   { // handle, inner door skin, side repeaters
     const hz = d1 - 0.17, hv = 0.60, p = g.side(hz, hv);
     if (!low) B.box(p[0] + 0.012, p[1], hz, 0.012, 0.011, 0.07, M[g.handle], { mirror: true, panel: 5 });
-    B.patch((z, v) => { const s = g.side(z, v); return [s[0] - 0.07, s[1] - 0.01, z]; }, span(d0 + 0.02, d1 - 0.02, 2), [sillV, 0.45, 0.9], M.cloth, { mirror: true, panel: 5, group: 'dinner', inward: true });
+    B.patch((z, v) => { const s = g.side(z, v); return [s[0] - 0.07, s[1] - 0.01, z]; }, span(d0 + 0.02, d1 - 0.02, 2), [sillV, 0.45, 0.9], M.cloth, { mirror: true, panel: 5, group: 'dinner', decal: INNER, inward: true });
   }
   { const p = g.side(g.zf - g.Ra - 0.07, 0.5); if (!low) B.box(p[0] - 0.002, p[1], p[2], 0.006, 0.016, 0.035, M.amber, { mirror: true }); const r = g.side(g.zr + g.Ra + 0.08, 0.45); if (!low) B.box(r[0] - 0.002, r[1], r[2], 0.006, 0.016, 0.035, M.tail, { mirror: true }); }
 
@@ -341,7 +363,7 @@ export function buildBody(style, quality) {
   const dome = (x, z) => { const t = sm((z - g.zNose - 0.15) / 0.5) * sm((g.zA - 0.05 - z) / 0.3), ax = Math.abs(x); return g.dome < 0 ? 0 : (g.dome === 3 ? 0.030 * (1 - sm((ax - 0.24) / 0.07)) : g.dome === 2 ? 0.022 * (1 - sm((ax - 0.42) / 0.08)) : 0.014 * sm((ax - 0.30) / 0.10) * (1 - sm((ax - 0.50) / 0.14))) * t; };
   const xs = [...new Set([...span(-1, 1, n(14, 6)), ...(low ? [] : [-0.49, -0.42, -0.34, 0.34, 0.42, 0.49])])].sort((a, b) => a - b), bwg = g.bw - GAP * 1.6;
   const hood = (a, b) => { const x = a * bwg, z = lerp(g.front.edge(x) + GAP * 1.8, cowl(x), b); return [x, g.topY(x, z) + dome(x, z), z]; };
-  B.patch(hood, xs, n(11, 5), M.paint, { panel: 2, group: 'hood', flange: 'lrbt' });
+  B.patch(hood, xs, n(11, 5), M.paint, { panel: 2, group: 'hood', flange: 'lrbt', decal: DB });
   const cap = (F, zs, panel) => B.patch((x, b) => { const z = lerp(F.edge(x), zs, b); return [x, g.topY(x, z), z]; }, span(g.bw, g.side(zs, 1)[0], n(4, 2)), n(3, 1), M.paint, { mirror: true, group: 'skin', flange: 'l' });
   cap(g.front, g.zFs);
   B.patch((a, k) => { const x = a * cwx, z = lerp(cowl(x) + 0.012, g.zA + g.cA * (x / g.bF) ** 2 + 0.03, k); return [x, g.topY(x, z) - 0.02, z]; }, n(10, 4), [0, 1], M.black, { group: 'cowl', away: [0, 0, g.zA] });
@@ -359,7 +381,7 @@ export function buildBody(style, quality) {
     if (g.zDeck) B.patch((a, b) => { const x = a * (g.bw - 0.002), z = lerp(dz0(x) - 0.03, g.zDeck - GAP, b); return [x, g.topY(x, z), z]; }, span(-1, 1, n(12, 5)), n(4, 2), M.paint, { group: 'skin', flange: 't', away: [0, 0, 0.9] });
     const deck = (a, b) => { const x = a * bwg, e = g.rear.edge(x) - GAP * 1.2, z = lerp(Math.min(dz(x), e - 0.04), e, b); return [x, g.topY(x, z) + lip * sm((b - 0.35) / 0.65) * (1 - sm((Math.abs(a) - 0.72) / 0.28)), z]; };
     B._deckS = (x, b) => { const p = deck(x / bwg, b); return [p[0], p[1] + 0.006, p[2]]; };
-    B.patch(deck, span(-1, 1, n(12, 5)), n(6, 3), M.paint, { panel: 3, group: 'deck', flange: 'lrbt' });
+    B.patch(deck, span(-1, 1, n(12, 5)), n(6, 3), M.paint, { panel: 3, group: 'deck', flange: 'lrbt', decal: g.decal.boot.tail ? null : DT });
     if (lip) B.patch((a, k) => { const x = a * bwg, p = deck(a, 1); return [x, p[1] - k * (lip * (1 - sm((Math.abs(a) - 0.72) / 0.28)) + 0.012), p[2] + 0.004 - k * 0.012]; }, span(-1, 1, n(12, 5)), [0, 1], M.paint, { panel: 3, group: 'deckedge', away: [0, 0.8, 1] });
     B.patch((a, b) => { const x = (a * 2 - 1) * (g.bw + 0.03), z = lerp(g.zD - 0.02, g.zTail - 0.2, b); return [x, g.topY(x, z) - 0.10, z]; }, 3, 1, M.void, { group: 'trunk', away: [0, 0, 1] });
   }
@@ -372,7 +394,7 @@ export function buildBody(style, quality) {
   let prev = [0, 0];
   const strips = []; for (const w of wins) { strips.push([prev[0], prev[1], w[0], w[1]]); prev = [w[2], w[3]]; } strips.push([prev[0], prev[1], 1, 1]);
   if (!g.open) {
-  strips.forEach((s, i) => B.patch(quad(fl, s, T0, T1), i === strips.length - 1 ? n(g.bbox ? 14 : 5, 2) : i === 0 ? 1 : 2, kt, i > 0 && i < strips.length - 1 ? M.gloss : M.paint, { mirror: true, group: 'cab', flange: 'lr', depth: 0.02 }));
+  strips.forEach((s, i) => B.patch(quad(fl, s, T0, T1), i === strips.length - 1 ? n(g.bbox ? 14 : 5, 2) : i === 0 ? 1 : 2, kt, i > 0 && i < strips.length - 1 ? M.gloss : M.paint, { mirror: true, group: 'cab', flange: 'lr', depth: 0.02, decal: g.bbox && i === strips.length - 1 ? DS : null }));
   B.patch((s, t) => fl(s, t), n(16, 7), [T1, 1], M.paint, { mirror: true, group: 'cab', flange: 'b', depth: 0.02 }); B.patch((s, t) => fl(s, t), n(14, 6), [0, T0], M[g.belt], { mirror: true, group: 'belt' });
   }
   const inset = (fn, d) => (a, t) => { const p = fn(a, t), c = [0, 0.75, clamp(p[2], g.zA + 0.7, g.zD - 0.6)]; const l = Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2]); return p.map((v, i) => v - (v - c[i]) / l * d); };
@@ -392,7 +414,7 @@ export function buildBody(style, quality) {
     B.patch((a, k) => { const p = g.screen(a, 1); return [p[0] - Math.sign(a) * 0.003 * k, p[1] - 0.006 * k, p[2] + 0.02 * k]; }, span(-1, 1, n(12, 5)), [0, 1], M.gloss, { group: 'sft', away: [0, 0, -0.5] });
   } else {
   frame(g.back, 1); if (g.postR) for (const inw of [false, true]) B.patch((a, t) => { const p = g.back(a, t); return [p[0], p[1], p[2] + (inw ? -0.02 : 0.004)]; }, [-0.05, 0.05], [0, 1], M.paint, { group: 'postr' + inw, inward: inw });
-  B.patch(g.roof, [-1, -0.97, -0.9, -0.8, ...span(-0.6, 0.6, n(5, 2)), 0.8, 0.9, 0.97, 1], [0, 0.03, 0.10, ...span(0.25, 0.75, n(3, 1)), 0.9, 0.97, 1], M.paint, { group: 'cab', away: [0, 0, 0.3] });
+  B.patch(g.roof, [-1, -0.97, -0.9, -0.8, ...span(-0.6, 0.6, n(5, 2)), 0.8, 0.9, 0.97, 1], [0, 0.03, 0.10, ...span(0.25, 0.75, n(3, 1)), 0.9, 0.97, 1], M.paint, { group: 'cab', away: [0, 0, 0.3], decal: DR });
   B.patch((a, s) => { const p = g.roof(a, s); return [p[0] * 0.96, p[1] - 0.055, p[2]]; }, [-1, 0, 1], [0.03, 0.97], M.cloth, { group: 'liner', away: [0, 0, 0.3], inward: true });
   }
   // rear and sliding door shut lines
@@ -403,7 +425,7 @@ export function buildBody(style, quality) {
   const cell = (F, e) => (type, a0, a1, v0, v1, o = {}) => {
     const mirror = a0 > 0 || o.mirror, nu = Math.max(1, Math.round((a1 - a0) * 9 * q * (o.fine || 1))), vs = [v0, ...vrow.filter((v) => v > v0 + 0.02 && v < v1 - 0.02), v1], s0 = o.s0 || 0, s1 = o.s1 || 0; // slants: shift of a0/a1 at the top
     const amap = (u, v) => { const k = (v - v0) / (v1 - v0); return lerp(a0 + s0 * k, a1 + s1 * k, u); }, panel = o.panel ?? -1, grp = o.panel === undefined ? 'skin' : 'bump' + e;
-    if (type === 'paint') return B.patch((u, v) => F(amap(u, v), v), nu, vs, o.mat || M.paint, { mirror, panel, group: grp, flange: o.fl });
+    if (type === 'paint') return B.patch((u, v) => F(amap(u, v), v), nu, vs, o.mat || M.paint, { mirror, panel, group: grp, flange: o.fl, decal: e > 0 && g.decal.boot.tail && !o.mat ? DT : null });
     const d = o.d ?? 0.05, inn = (u, v, dd) => F(amap(u, v), v, -dd);
     B.patch((u, v) => inn(u, v, d), nu, [v0, (v0 + v1) / 2, v1], o.back || M.void, { mirror, panel, group: 'rec' + v0 + a0 + e });
     for (const [fu, fv] of [[(k) => k, () => v0], [(k) => k, () => v1], [() => 0, (k) => lerp(v0, v1, k)], [() => 1, (k) => lerp(v0, v1, k)]]) { // recess walls
@@ -424,7 +446,8 @@ export function buildBody(style, quality) {
   };
   const lampAt = (F, a, v, e, k) => { const p = F(a, v, 0.01); for (const s of a ? [1, -1] : [1]) lamps.push({ p: [s * p[0], p[1] - COM_H, p[2]], d: [s * Math.sin(a * 1.2) * 0.4, 0, e], k }); };
   const f = cell(g.front, -1), r = cell(g.rear, 1), F = g.front, R = g.rear, FB = { panel: 0 }, RB = { panel: 1 };
-  const plate = (Fn, v, e, panel) => { const p = Fn(0, v, 0.006); B.box(0, p[1], p[2], 0.24, 0.055, 0.008, M.plate, { panel }); if (!low) { B.box(0, p[1], p[2] + e * 0.004, 0.19, 0.022, 0.006, M.black, { panel }); } };
+  const plate = (Fn, v, e, panel) => { if (style === 9 && e > 0) { v = 0.33; panel = 1; }   // leaves the little hatch free for a sticker
+     const p = Fn(0, v, 0.006); B.box(0, p[1], p[2], 0.24, 0.055, 0.008, M.plate, { panel }); if (!low) { B.box(0, p[1], p[2] + e * 0.004, 0.19, 0.022, 0.006, M.black, { panel }); } };
   const pipe = (x, y, z, rad, mat = M.chrome) => { B.lathe([x, y, z - 0.10], 'z', [[rad, 0], [rad, 0.13], [rad * 0.84, 0.13]], low ? 8 : 14, mat, { group: 'pipe' }); B.lathe([x, y, z - 0.02], 'z', [[0, 0], [rad * 0.86, 0]], low ? 8 : 14, M.heat, { group: 'pipein' }); };
 
   if (style === 0) { // Coupe
@@ -445,7 +468,7 @@ export function buildBody(style, quality) {
     eye(F, 0.55, 0.64, 0.068, 0.035, -1, M.head, M.chrome, 0); strip(F, 0.44, 0.80, vb + 0.045, vb + 0.075, 0.02, M.head); if (!low) strip(F, 0.70, 0.78, 0.58, 0.72, 0.03, M.amber); strip(F, -0.40, 0.40, 0.70, 0.72, -0.006, M.chrome);
     r('paint', -1, 1, 0, 0.18, { ...RB, mat: M.black }); r('paint', -1, 1, 0.18, 0.44 - 0.008, { ...RB, fl: 'tlr' });
     r('paint', -0.52, 0.52, 0.44, 1); r('lamp', 0.52, 0.90, 0.48, 0.86, { d: 0.03, back: M.tailDark, fine: 1.4 }); r('paint', 0.52, 0.90, 0.44, 0.48); r('paint', 0.90, 1, 0.44, 0.86); r('paint', 0.52, 1, 0.86, 1);
-    for (const [v0, v1, m] of [[0.51, 0.56, M.tail], [0.60, 0.70, M.brake], [0.745, 0.80, M.tail]]) strip(R, 0.56, 0.86, v0, v1, 0.010, m); strip(R, 0.56, 0.68, 0.575, 0.595, 0.012, M.rev); lampAt(R, 0.70, 0.65, 1, 1); lampAt(R, 0.6, 0.58, 1, 2); plate(R, 0.62, 1, -1);
+    for (const [v0, v1, m] of [[0.51, 0.56, M.tail], [0.60, 0.70, M.brake], [0.745, 0.80, M.tail]]) strip(R, 0.56, 0.86, v0, v1, 0.010, m); strip(R, 0.56, 0.68, 0.575, 0.595, 0.012, M.rev); lampAt(R, 0.70, 0.65, 1, 1); lampAt(R, 0.6, 0.58, 1, 2); plate(R, 0.31, 1, 1);
     B.patch((a, k) => { const p = g.roof(a * 0.93, 1), e = [0, 0.5, 1, 1, 0][k]; return [p[0], p[1] + 0.016 - e * 0.012 - (k > 2 ? 0.03 : 0), p[2] - 0.10 + 0.24 * e]; }, span(-1, 1, n(8, 4)), [0, 1, 2, 3, 4], M.paint, { group: 'spoil' }); strip(R, -0.001, 0.001, 0.9, 0.91, 0, M.black); B.box(0, g.roof(0, 1)[1] - 0.012, g.roof(0, 1)[2] + 0.135, 0.17, 0.007, 0.008, M.brake);
   } else if (style === 2) { // Pickup
     const vb = 0.30, vt = 0.80;
@@ -457,11 +480,11 @@ export function buildBody(style, quality) {
     r('paint', -1, 1, 0, 0.09, { ...RB, mat: M.black }); r('paint', -1, 1, 0.09, 0.28, { ...RB, mat: M.chrome, fl: 'tlr' });
     const tb = 0.70; r('paint', -tb, tb, 0.30, 0.995, { panel: 3, fl: 'lrbt' }); r('lamp', tb + 0.015, 0.93, 0.44, 0.93, { d: 0.03, back: M.tailDark, fine: 1.4 }); r('paint', tb + 0.015, 0.93, 0.30, 0.44); r('paint', tb + 0.015, 0.93, 0.93, 1); r('paint', 0.93, 1, 0.30, 1);
     for (const [v0, v1, m] of [[0.47, 0.54, M.rev], [0.56, 0.72, M.brake], [0.74, 0.90, M.tail]]) strip(R, tb + 0.04, 0.91, v0, v1, 0.010, m); lampAt(R, 0.8, 0.66, 1, 1); lampAt(R, 0.8, 0.5, 1, 2);
-    if (!low) { const p = R(0, 0.86, 0.012); B.box(0, p[1], p[2], 0.10, 0.018, 0.012, M.black, { panel: 3 }); } strip(R, -0.44, 0.44, 0.62, 0.70, -0.004, M.paintDark, { panel: 3 }); plate(R, 0.18, 1, 1);
+    if (!low) { const p = R(0, 0.86, 0.012); B.box(0, p[1], p[2], 0.10, 0.018, 0.012, M.black, { panel: 3 }); } strip(R, -0.44, 0.44, 0.62, 0.70, -0.004, M.paintDark, { panel: 3, decal: DT }); plate(R, 0.18, 1, 1);
     // bed: rails, walls, floor, roll bar
     const [b0, b1, fy] = g.bed, bx = (z) => g.innerX(z), topz = (z) => g.topY(bx(z), z);
-    B.patch((z, k) => [bx(z), lerp(topz(z), fy, k), z], span(b0, b1 + 0.03, n(4, 2)), [0, 1], M.black, { mirror: true, group: 'bedw', inward: true }); B.patch((x, z) => [x, fy, z], [-0.85, 0.85], [b0, b1 + 0.05], M.black, { group: 'bedf', away: [0, 0, 1.6] });
-    B.patch((x, y) => [x, y, b0], [-0.83, 0.83], [fy, 1.13], M.paintDark, { group: 'bedh', away: [0, 0.9, b0 - 1] }); B.patch((x, y) => [x, y, b1 + 0.02], [-0.8, 0.8], [fy, 1.10], M.black, { panel: 3, group: 'bedt', away: [0, 0.9, 5] });
+    B.patch((z, k) => [bx(z), lerp(topz(z), fy, k), z], span(b0, b1 + 0.03, n(4, 2)), [0, 1], M.black, { mirror: true, group: 'bedw', decal: INNER, inward: true }); B.patch((x, z) => [x, fy, z], [-0.85, 0.85], [b0, b1 + 0.05], M.black, { group: 'bedf', away: [0, 0, 1.6] });
+    B.patch((x, y) => [x, y, b0], [-0.83, 0.83], [fy, 1.13], M.paintDark, { group: 'bedh', away: [0, 0.9, b0 - 1] }); B.patch((x, y) => [x, y, b1 + 0.02], span(-0.8, 0.8, n(8, 5)), span(fy, 1.10, n(3, 2)), M.black, { panel: 3, group: 'bedt', decal: INNER, away: [0, 0.9, 5] });
     B.patch((x, z) => [x, g.topY(x, z), z], [-0.82, 0, 0.82], [g.zD - 0.03, b0], M.paint, { group: 'bedc', away: [0, 0, 0.8] });
     if (!low) for (let i = -3; i <= 3; i++) B.box(i * 0.2, fy + 0.008, (b0 + b1) / 2, 0.035, 0.008, (b1 - b0) / 2 - 0.02, M.steel);
     const bar = [[0.76, 1.12], [0.72, 1.40], [0.60, 1.62], [0, 1.655]]; B.patch((u, a) => { const k = u * 3, i = Math.min(2, Math.floor(k)), t = sm(k - i), x = lerp(bar[i][0], bar[i + 1][0], t), y = lerp(bar[i][1], bar[i + 1][1], t), an = a * Math.PI * 2; const nx = i === 2 ? 0 : i === 1 ? 0.7 : 1, ny = i === 2 ? 1 : i === 1 ? 0.7 : 0.1; return [x + nx * Math.cos(an) * 0.034, y + ny * Math.cos(an) * 0.034, 1.08 + Math.sin(an) * 0.034]; }, n(12, 6), low ? 5 : 8, M.black, { mirror: true, group: 'roll', away: [0.55, 1.36, 1.08] });
@@ -477,11 +500,12 @@ export function buildBody(style, quality) {
     plate(R, 0.32, 1, 1);
     // bonnet scoop and twin stripes
     const sc = (a, b) => { const x = a * 0.17, z = lerp(-1.52, -1.02, b), y = g.topY(x, z) + dome(x, z); return [x * lerp(1, 1.12, b), y + 0.055 * sm((1 - b) / 0.85) * (1 - Math.abs(a) ** 5) + 0.002, z]; };
-    B.patch(sc, span(-1, 1, n(8, 4)), n(5, 2), M.paint, { panel: 2, group: 'scoop' }); B.patch((a, k) => { const p = sc(a, 0); return [p[0] * 0.93, lerp(g.topY(0, -1.52) + 0.028, p[1] - 0.006, k), p[2] + 0.006]; }, span(-1, 1, 6), [0, 1], M.void, { panel: 2, group: 'scin', away: [0, 0.9, 0] });
-    const off = 0.007; for (const s of [1, -1]) {
+    B.patch(sc, span(-1, 1, n(8, 4)), n(5, 2), M.paint, { panel: 2, group: 'scoop', decal: DB }); B.patch((a, k) => { const p = sc(a, 0); return [p[0] * 0.93, lerp(g.topY(0, -1.52) + 0.028, p[1] - 0.006, k), p[2] + 0.006]; }, span(-1, 1, 6), [0, 1], M.void, { panel: 2, group: 'scin', away: [0, 0.9, 0] });
+    const off = 0.007, own = (k) => Object.assign(() => [0, 0, -k], { any: true });   // factory stripes step aside for a sticker on the same panel
+    for (const s of [1, -1]) {
       const x0 = s * 0.055, x1 = s * 0.235, two = low ? [0, 1] : [0, 0.33, 0.66, 1];
-      B.patch((u, b) => { const a = lerp(x0, x1, u) / bwg, p = hood(a, b); return [p[0], p[1] + off, p[2]]; }, two, n(11, 5), M.stripe, { panel: 2, group: 'str' }); if (!low) B.patch((u, b) => { const a = lerp(x0, x1, u) / 0.17, p = sc(clamp(a, -0.98, 0.98), b); return [p[0], p[1] + off, p[2]]; }, two, n(5, 2), M.stripe, { panel: 2, group: 'str2' });
-      B.patch((u, b) => { const p = g.roof(lerp(x0, x1, u) / g.rF, b); return [p[0], p[1] + off, p[2]]; }, [0, 1], [0, 0.03, 0.10, 0.3, 0.6, 0.9, 0.97, 1], M.stripe, { group: 'str' }); B.patch((u, b) => { const p = B._deckS(lerp(x0, x1, u), b); return p; }, [0, 1], n(6, 3), M.stripe, { panel: 3, group: 'str' });
+      B.patch((u, b) => { const a = lerp(x0, x1, u) / bwg, p = hood(a, b); return [p[0], p[1] + off, p[2]]; }, two, n(11, 5), M.stripe, { panel: 2, group: 'str', decal: own(1) }); if (!low) B.patch((u, b) => { const a = lerp(x0, x1, u) / 0.17, p = sc(clamp(a, -0.98, 0.98), b); return [p[0], p[1] + off, p[2]]; }, two, n(5, 2), M.stripe, { panel: 2, group: 'str2', decal: own(1) });
+      B.patch((u, b) => { const p = g.roof(lerp(x0, x1, u) / g.rF, b); return [p[0], p[1] + off, p[2]]; }, [0, 1], [0, 0.03, 0.10, 0.3, 0.6, 0.9, 0.97, 1], M.stripe, { group: 'str', decal: own(2) }); B.patch((u, b) => { const p = B._deckS(lerp(x0, x1, u), b); return p; }, [0, 1], n(6, 3), M.stripe, { panel: 3, group: 'str', decal: own(3) });
     }
   }
   if (FACES[style]) FACES[style]({ B, G, g, S, F, R, f, r, FB, RB, strip, eye, lampAt, plate, pipe, n, low, span, sm, lerp, clamp, hood, bwg, M, kt, C, lamps });
@@ -499,7 +523,7 @@ export function buildBody(style, quality) {
     B.patch((u, v) => [x + (u - 0.5) * 0.15, y + (v - 0.5) * 0.085, z + 0.058], 1, 1, M.chrome, { mirror: true, panel: 7, group: 'mirg', away: [x, y, z - 1] }); B.box(x - 0.10, y - 0.045, z + 0.0, 0.05, 0.012, 0.02, M.gloss, { mirror: true, panel: 7 }); }
   // ---- cabin
   { const P = g.seat3, fy = g.yB(0) + 0.10, belt = g.yT(0), rear = g.bed ? g.zD - 0.08 : g.zD - 0.1, w0 = Math.min(0.8, g.W(0) - 0.1);
-    B.patch((z, k) => [lerp(g.W(z) - 0.09, g.W(z) - 0.11, k), lerp(fy, belt - 0.05, k), z], span(g.zA + 0.1, rear, 2), [0, 1], M.cloth, { mirror: true, group: 'tub', inward: true }); B.patch((x, z) => [x, fy, z], [-w0, w0], [g.zA, rear], M.cloth, { group: 'tubf', away: [0, 0, 0] });
+    B.patch((z, k) => [lerp(g.W(z) - 0.09, g.W(z) - 0.11, k), lerp(fy, belt - 0.05, k), z], span(g.zA + 0.1, rear, 2), [0, 1], M.cloth, { mirror: true, group: 'tub', decal: INNER, inward: true }); B.patch((x, z) => [x, fy, z], [-w0, w0], [g.zA, rear], M.cloth, { group: 'tubf', away: [0, 0, 0] });
     B.patch((x, y) => [x, y, g.zA + 0.12], [-w0, w0], [fy, belt - 0.06], M.cloth, { group: 'tubh', away: [0, 0.6, -5] });
     if (g.bed || g.open) B.patch((x, y) => [x, y, rear], [-w0, w0], [fy, belt - 0.03], M.cloth, { group: 'tubr', away: [0, 0.6, 5] }); else if (!g.bbox) B.patch((x, z) => [x, belt - 0.05, z], [-w0 + 0.06, w0 - 0.06], [P.z + 0.72, g.zD - 0.12], M.cloth, { group: 'shelf', away: [0, 0, 1] });
     const d0z = g.zA + 0.19, d1z = Math.max(d0z + 0.2, P.wheel[2] - 0.12); B.box(0, belt - 0.07, (d0z + d1z) / 2, w0 - 0.08, 0.075, (d1z - d0z) / 2, M.black, { taper: 0.94 });

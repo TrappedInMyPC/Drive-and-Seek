@@ -1,6 +1,6 @@
 // The outer districts: rail yard, stadium, demolition zone, harbour with ferry, dry dock and sheds.
-import { L } from './city-tex.js?v=myae73s4';
-import { LampEnv, CONT } from './city-kit.js?v=myae73s4';
+import { L } from './city-tex.js?v=myamfccv';
+import { LampEnv, CONT } from './city-kit.js?v=myamfccv';
 
 const PI = Math.PI, E = -PI / 2, W = PI / 2, N = 0, S = PI;
 export const BALL = { x: 230, y: 14.6, z: 126, len: 13, r: 1.3, amp: .84, w: 1.02 };
@@ -72,9 +72,9 @@ export function extend({ B, D, R, data, K, P, hide, par, CB, UB }) {
     K.kicker(213, 181, [1, 0], 9, 4.6, 1.7); }
 
   // ---- harbour -----------------------------------------------------------------------------------------
-  { flat(-185.4, 203, 262, 208, L.floor, 6, 0xb0aba0); flat(-185.4, 208, 76, 240, L.floor, 6, 0xb0aba0); flat(132, 208, 262, 240, L.floor, 6, 0xb0aba0); flat(76, 238, 132, 240, L.floor, 6, 0xb0aba0);
+  { flat(-185.4, 203, 262, 208, L.floor, 6, 0xb0aba0); flat(-185.4, 208, 76, 240, L.floor, 6, 0xb0aba0); for (const [a, b, c, d] of [[132, 208, 224, 240], [224, 208, 250, 210], [224, 227, 250, 240], [250, 208, 262, 240]]) flat(a, b, c, d, L.floor, 6, 0xb0aba0); // round the bowl flat(76, 238, 132, 240, L.floor, 6, 0xb0aba0);
     for (let x = -192; x < 268; x += 46) B.quad([x, -6, 240], [Math.min(268, x + 46), -6, 240], [Math.min(268, x + 46), 0, 240], [x, 0, 240], L.concrete, [x / 5, -1.2, (x + 46) / 5, 0], { t: 0x9f988b });
-    for (let x = -178; x < 260; x += 9) { if (x > -116 && x < -104) continue; B.cyl(x, 0, 239.2, .24, .55, 8, { L: L.metal, t: 0x3b4042, r1: .3 }); B.box(x + 2, 0, 239.5, x + 7, .32, 239.9, { L: L.plain, t: 0xb9a767 }); if (x % 2 === 0) B.box(x + 4, -2.6, 240, x + 4.5, -.1, 240.4, { L: L.asphalt, t: 0x555555, solid: false, skip: '' }); }
+    for (let x = -178; x < 260; x += 9) { if ((x > -116 && x < -104) || (x > -65 && x < -49) || (x > 14 && x < 31)) continue; B.cyl(x, 0, 239.2, .24, .55, 8, { L: L.metal, t: 0x3b4042, r1: .3 }); B.box(x + 2, 0, 239.5, x + 7, .32, 239.9, { L: L.plain, t: 0xb9a767 }); if (x % 2 === 0) B.box(x + 4, -2.6, 240, x + 4.5, -.1, 240.4, { L: L.asphalt, t: 0x555555, solid: false, skip: '' }); }
     K.line(-180, 236.8, 74, 236.8, .16, .014, K.YE); K.line(134, 236.8, 258, 236.8, .16, .014, K.YE);
     // ferry: a drive-in car deck
     const fx0 = -146, fx1 = -78, z0 = 243, z1 = 261, Y = 1, hull = { L: L.metal, t: 0x68757a }, up = { L: L.metal, t: 0xcfc8b6 }, lamps = []; for (let x = -128; x < -80; x += 10) for (const z of [248, 256]) lamps.push([x, 4.9, z, 11, 1.7]);
@@ -101,12 +101,12 @@ export function extend({ B, D, R, data, K, P, hide, par, CB, UB }) {
     const hy = -2.35, hl = { L: L.metal, t: 0x6d6257, sL: L.metal, sT: 0x6d6257, skip: '' }; B.box(98, hy, 218.6, 120, -.4, 227.4, { L: L.metal, t: 0x6d6257, skip: '' }); B.box(97, -.4, 218, 120, 3, 228, { L: L.metal, t: 0x56636a, skip: '', f: { t: { L: L.wood, t: 0xa99f8e } } }); B.wedge([[120, 3, 228], [127, 3.8, 223.4], [127, 3.8, 222.6], [120, 3, 218]], -.4, { L: L.metal, t: 0x56636a, skip: '' }); B.wedge([[120, -.4, 227.4], [124.6, -.4, 223.3], [124.6, -.4, 222.7], [120, -.4, 218.6]], hy, hl); B.box(100, 3, 219.6, 108, 6.4, 226.4, { L: L.metal, t: 0xcfc8b6, fit: [2.6, 3], f: { e: { L: L.glassA }, n: { L: L.winRibbon }, s: { L: L.winRibbon }, t: { fit: null } } }); B.box(103, 6.4, 222, 104.4, 9, 224, { L: L.metal, t: 0x5e6a62 });
     for (const x of [99, 105, 111, 117]) for (const z of [219.2, 226.8]) B.box(x - .4, CB, z - .4, x + .4, hy, z + .4, { L: L.wood, t: 0x8f8372, skip: 'tb', top: false }); hide(114, 223, W, 'Under the hull', CB); P([127.5, 223, CB], [121, 223, CB], [108, 223, CB], [93, 223, CB], [84, 228, CB]); hide(80, 231, E, 'Dry dock corner', CB);
     // ferry terminal plaza
-    K.bld(150, 206, 186, 222, 9, 'ribbon', { shops: 'nsew', cav: [{ r: [164, 206, 171, 222] }] }); P([140, 196], [140, 214], [140, 232], [167.5, 230], [196, 232], [228, 229.4], [256, 229.4], [256, 214], [256, 196]); P([167.5, 196], [167.5, 214], [167.5, 230]); hide(167.5, 214, N, 'Ferry terminal arch'); K.bus(210, 210, N, 0x9aa294); K.bus(215.5, 210, N, 0xb9ae88); hide(212.75 + 6.4, 210.5, N, 'Coach park'); P([219.2, 196], [219.2, 208]);
+    K.bld(150, 206, 186, 222, 9, 'ribbon', { shops: 'nsew', flush: 'n', cav: [{ r: [164, 206, 171, 222] }] }); P([140, 196], [140, 214], [140, 232], [167.5, 230], [196, 232], [228, 229.4], [256, 229.4], [256, 218.5], [256, 207.7], [244, 207.6], [244, 196]); P([167.5, 196], [167.5, 214], [167.5, 230]); hide(167.5, 214, N, 'Ferry terminal arch'); K.bus(209.4, 213.4, N, 0x9aa294); K.bus(214.8, 213.4, N, 0xb9ae88); hide(218.6, 213, N, 'Coach park'); P([219, 196], [218.6, 210]);
     B.cyl(246, 0, 235.4, 2.6, 16, 14, { L: L.plaster, t: 0xd6cfbd, r1: 1.7 }); B.cyl(246, 5, 235.4, 2.32, 3, 14, { L: L.plaster, t: 0x66736f, r1: 2.14, solid: false, noCap: 1 }); B.cyl(246, 16, 235.4, 2.3, .3, 14, { ...st, solid: false }); B.cyl(246, 16.3, 235.4, 1.1, 1.8, 10, { L: L.lamp, t: 0xffd9a0, lamp: 1.5, solid: false }); B.cyl(246, 18.1, 235.4, 1.4, 1, 10, { L: L.metal, t: 0x4a5254, r1: .1, solid: false });
-    for (const [x, z] of [[232, 208], [240, 208], [232, 222], [240, 222], [200 + 26, 215]]) K.tree(x, z, 1.05, .02); K.kicker(180, 235.5, [1, 0], 9, 5, 1.8);
+    K.kicker(180, 235.5, [1, 0], 9, 5, 1.8);
     // boat yard
     for (const [x, z, t] of [[-176, 211, 0x5f6c70], [-176, 221, 0x8b8472], [-160, 211, 0x737c74]]) { B.box(x - 5, 1.2, z - 1.7, x + 3, 3, z + 1.7, { L: L.metal, t, skip: '' }); B.wedge([[x + 3, 3, z + 1.7], [x + 6.4, 3.4, z + .2], [x + 6.4, 3.4, z - .2], [x + 3, 3, z - 1.7]], 1.2, { L: L.metal, t, skip: '' }); B.box(x - 4, 3, z - 1.1, x, 4.4, z + 1.1, { L: L.metal, t: 0xcfc8b6, fit: [2, 1.4], f: { e: { L: L.glassA }, t: { fit: null } } }); for (const a of [-3.6, 2]) for (const b of [-1.3, 1.3]) B.box(x + a - .12, 0, z + b - .12, x + a + .12, 1.2, z + b + .12, { L: L.wood, t: 0x8f8372 }); }
     P([-150, 196], [-150, 216], [-150, 231.5]); P([-150, 216], [-168, 216], [-178, 216]); hide(-176, 216, E, 'Boat cradles'); hide(-164, 228, E, 'Slipway'); P([-150, 231.5], [-162, 228]); P([-128, 196], [-128, 231.5]); P([-90, 196], [-90, 231.5]);
-    K.bld(-124.5, 207, -114.5, 219, 7, 'stucco', { shops: 'nse' }); K.bld(-105, 207, -94, 219, 9, 'brick', { shops: 'ns' });
+    K.bld(-124.5, 207, -114.5, 219, 7, 'stucco', { shops: 'nse', flush: 'n' }); K.bld(-105, 207, -94, 219, 9, 'brick', { shops: 'ns', flush: 'n' });
     K.van(-134, 224, N, 0xb3ac9b); K.van(12, 212, S, 0x9aa09a); K.van(144.6, 224, N, 0xc0b8a4); }
 }

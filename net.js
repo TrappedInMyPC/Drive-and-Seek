@@ -7,12 +7,13 @@
 //   c [seq, carNet]              x extra (match.js: pending tag reports)
 //   host only: t host term   m lobby meta   s host state   b [seq, [botIndex, carNet], ...]
 // Main room keys: n name, lob advert | absent, h heartbeat.
-import { DEFAULT_SETTINGS, CAR_COUNT, DRIVERS } from './config.js?v=myae73s4';
+import { DEFAULT_SETTINGS, CAR_COUNT, DRIVERS } from './config.js?v=myamfccv';
 
 export const MAX_BOTS = 8;
 export const MAX_PLAYERS = 12;
-export const MAPS = ['city', 'speedway'];
-const SEEK_DEFAULT = { city: DEFAULT_SETTINGS.seekTime, speedway: 180 };
+export const MAPS = ['city', 'speedway', 'fernandina'];
+const SEEK_DEFAULT = { city: DEFAULT_SETTINGS.seekTime, speedway: 180, fernandina: DEFAULT_SETTINGS.seekTime };
+const cleanDecals = (v) => (typeof v === 'string' && /^[\w.-]{0,16}$/.test(v) ? v : '');
 const ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'; // no 0 O 1 I L
 const CODE_RE = new RegExp(`^[${ALPHABET}]{5}$`);
 const TERMINAL = new Set(['revoked', 'not_granted', 'capability_disabled', 'capability_removed']);
@@ -130,7 +131,7 @@ export class Net extends EventTarget {
     let stored = null;
     try { stored = this._storage?.getItem('hs-name'); } catch { /* storage blocked */ }
     this.name = cleanName(stored, 16, `Driver ${100 + Math.floor(Math.random() * 900)}`);
-    this._self = { style: 0, driver: 0, ready: false, loaded: null };
+    this._self = { style: 0, driver: 0, decals: '', ready: false, loaded: null };
     this._hidden = () => !!this._doc?.hidden;
     this._lastTick = this.clock.now();
     this._timer = this.clock.setInterval(() => this._tick(), TICK_MS);
@@ -253,7 +254,7 @@ export class Net extends EventTarget {
         code, name: cleanName(l.name, 24, 'Lobby'), host: cleanName(l.host),
         count: intOr(l.count, 1, MAX_PLAYERS, 1), max: intOr(l.max, 2, MAX_PLAYERS, MAX_PLAYERS),
         state: l.state === 'playing' ? 'playing' : 'lobby', mode: l.map === 'speedway' ? 'blowout' : l.mode === 'classic' ? 'classic' : 'infection',
-        map: l.map === 'speedway' ? 'speedway' : 'city',
+        map: MAPS.includes(l.map) ? l.map : 'city',
       } : null;
     }
     for (const id of this._mainRecs.keys()) if (!seen.has(id)) this._mainRecs.delete(id);
@@ -424,7 +425,7 @@ export class Net extends EventTarget {
     if (room) {
       ses.me = this._myId(room);
       ses.calmUntil = now + 800;
-      this._put({ j: stamp, h: 0, n: this.name, y: this._self.style, d: this._self.driver, r: this._self.ready ? 1 : null, l: this._self.loaded, z: this._hidden() ? 1 : null });
+      this._put({ j: stamp, h: 0, n: this.name, y: this._self.style, d: this._self.driver, k: this._self.decals || null, r: this._self.ready ? 1 : null, l: this._self.loaded, z: this._hidden() ? 1 : null });
       const onError = (e) => { if (this._ses === ses && TERMINAL.has(e?.code)) this._terminal(e.code); };
       try {
         ses.unsub.push(room.onPeers(() => { if (this._ses === ses) this._ingest(); }, onError));
@@ -465,12 +466,13 @@ export class Net extends EventTarget {
 
   // ---- outgoing presence -----------------------------------------------------------
   // loaded: id of the map in memory, or null while switching. It outlives the lobby, so it can be set at any time.
-  setSelf({ style, driver, ready, loaded } = {}) {
+  setSelf({ style, driver, decals, ready, loaded } = {}) {
+    if (decals !== undefined) this._self.decals = cleanDecals(decals);
     if (style !== undefined) this._self.style = intOr(style, 0, CAR_COUNT - 1, 0);
     if (driver !== undefined) this._self.driver = intOr(driver, 0, DRIVERS.length - 1, 0);
     if (ready !== undefined) this._self.ready = !!ready;
     if (loaded !== undefined) { this._self.loaded = MAPS.includes(loaded) ? loaded : null; this.tracksMaps = true; }
-    this._put({ y: this._self.style, d: this._self.driver, r: this._self.ready ? 1 : null, l: this._self.loaded });
+    this._put({ y: this._self.style, d: this._self.driver, k: this._self.decals || null, r: this._self.ready ? 1 : null, l: this._self.loaded });
     this._refresh();
   }
   setExtra(v) { this._put({ x: v ?? null }); }
@@ -707,7 +709,7 @@ export class Net extends EventTarget {
     const players = new Map();
     for (const m of all) {
       players.set(m.id, {
-        id: m.id, name: m.name, style: m.style, driver: m.driver, ready: m.ready, loaded: m.loaded, isHost: m.id === ses.hostId, isMe: m.id === ses.me,
+        id: m.id, name: m.name, style: m.style, driver: m.driver, decals: m.decals, ready: m.ready, loaded: m.loaded, isHost: m.id === ses.hostId, isMe: m.id === ses.me,
         away: !!m.hidden, extra: m.raw?.x ?? null,
       });
     }
@@ -754,7 +756,7 @@ function readMember(p) {
     id: p.peer, raw, sig: `${beat}|${carSeq}`,
     stamp: typeof raw.j === 'number' && raw.j > 1e12 && raw.j < 4e12 ? raw.j : 0,
     term: isInt(raw.t, 1, MAX_TERM) ? raw.t : 0,
-    hidden: raw.z === 1, name: cleanName(raw.n), style: intOr(raw.y, 0, CAR_COUNT - 1, 0), driver: intOr(raw.d, 0, DRIVERS.length - 1, 0), ready: raw.r === 1, loaded: MAPS.includes(raw.l) ? raw.l : null, meta: readMeta(raw.m),
+    hidden: raw.z === 1, name: cleanName(raw.n), style: intOr(raw.y, 0, CAR_COUNT - 1, 0), driver: intOr(raw.d, 0, DRIVERS.length - 1, 0), decals: cleanDecals(raw.k), ready: raw.r === 1, loaded: MAPS.includes(raw.l) ? raw.l : null, meta: readMeta(raw.m),
   };
 }
 

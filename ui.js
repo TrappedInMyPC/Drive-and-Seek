@@ -1,5 +1,8 @@
 // Menus and HUD. All DOM is built here inside `root`; text from other players only ever goes through textContent.
-import { DEFAULT_SETTINGS, clamp } from './config.js?v=myae73s4';
+import { DEFAULT_SETTINGS, clamp } from './config.js?v=myamfccv';
+import { FACES } from './driver-icons.js?v=myamfccv'; // head and shoulders, one per driver
+import * as DECALS from './decals.js?v=myamfccv';
+
 
 // ---- small DOM helpers ----
 function h(tag, props, ...kids) {
@@ -54,30 +57,11 @@ const STYLE_LIST = [
 const styleOf = v => (Number.isInteger(v) && v >= 0 && v < STYLE_LIST.length ? v : 0);
 const side = i => { const [d, f, r, w, glass] = SIDES[styleOf(i)]; return svg('0 0 136 54', `<path d="${d}"/>${glass && `<path class="glass" d="${glass}"/>`}<circle cx="${r}" cy="42" r="${w}"/><circle cx="${f}" cy="42" r="${w}"/>`, 'car-side'); };
 
-// the eight drivers, head and shoulders. Our own characters, matching the models in vehicle-drivers.js
-const eye = (x, y, r = 4, dx = 0, dy = 0) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff"/><circle cx="${x + dx}" cy="${y + dy}" r="${r * 0.5}" fill="#1a1710"/>`;
-const FACES = [
-  // Bolt, a worried toaster in a scarf
-  '<path fill="#c98d4a" d="M18 16V8c0-5 12-5 12 0v8zM34 16V9c0-5 12-5 12 0v7z"/><path fill="#f0c98a" d="M20.5 16V9c0-3 7-3 7 0v7zM36.5 16v-6c0-3 7-3 7 0v6z"/><rect x="10" y="15" width="44" height="34" rx="9" fill="#b9c3c9"/><path fill="#e3e9ec" d="M16 19h32v4H16z"/><path fill="#3a444c" d="M54 27h5v9h-5z"/>' + eye(25, 32, 5, 0, 1) + eye(40, 32, 5, 0, 1) + '<path fill="none" stroke="#3a444c" stroke-width="2.4" stroke-linecap="round" d="M19 26l7-2M46 26l-7-2M26 43q3-3 6 0t6 0"/><path fill="#d98a3a" d="M12 47h40v8H12zM40 53h9l2 11h-9z"/><path fill="#f3bd6d" d="M20 47h5v8h-5zM34 47h5v8h-5z"/>',
-  // Dolores, a pigeon in curlers and cat-eye glasses
-  '<path fill="#6e7f8d" d="M12 64c0-12 6-16 8-24-3-18 4-27 13-27s15 9 12 27c2 8 8 12 8 24z"/><path fill="#5d9a86" d="M19 45c8 5 19 5 27 0l3 7c-10 5-23 5-33 0z"/><g fill="#e79ab0" stroke="#b9637d" stroke-width="1.5"><rect x="15" y="9" width="13" height="8" rx="4"/><rect x="27" y="4" width="13" height="8" rx="4"/><rect x="38" y="10" width="12" height="8" rx="4"/></g>' + eye(26, 28, 4.5, 1, 0) + eye(40, 28, 4.5, 1, 0) + '<g fill="none" stroke="#f3c04a" stroke-width="2.6"><path d="M18 22l5 .5h5c4 0 5 10-2 10s-7-5-8-10.500zM49 22l-6 .5h-5c-4 0-5 10 2 10s8-5 9-10.500z"/></g><path fill="#e5a03c" d="M28 35h10l-5 9z"/><path fill="#efe9dc" d="M28 35c0-3 10-3 10 0z"/>',
-  // Sir Crumb, a croissant knight under a colander
-  '<path fill="#d9963f" d="M6 50c0-20 11-31 26-31s26 11 26 31c-5 5-10 3-12-3-3 8-25 8-28 0-2 6-7 8-12 3z"/><path fill="none" stroke="#a9671f" stroke-width="2.5" d="M15 32c4 3 5 8 4 14M49 32c-4 3-5 8-4 14M25 47q7 4 14 0"/><path fill="#aeb8be" d="M11 26C12 11 21 5 32 5s20 6 21 21z"/><path fill="#dfe5e8" d="M7 24h50v5H7z"/><g fill="#59656e"><circle cx="22" cy="18" r="1.8"/><circle cx="29" cy="14" r="1.8"/><circle cx="36" cy="14" r="1.8"/><circle cx="43" cy="18" r="1.8"/><circle cx="32" cy="20" r="1.8"/></g>' + eye(25, 35, 4, 0, 0) + eye(39, 35, 4, 0, 0) + '<path fill="#5b3413" d="M32 42c-4-3-10-2-14 3 5 0 10 2 14 0 4 2 9 0 14 0-4-5-10-6-14-3z"/>',
-  // Moss, a sleepy swamp blob with a snorkel
-  '<path fill="none" stroke="#e8a23a" stroke-width="5" stroke-linecap="round" d="M52 45V10"/><path fill="#fff" d="M49 6h6v6h-6z"/><path fill="#6f8f45" d="M7 64c-3-10 1-14 2-22 1-17 11-27 23-27s21 10 23 26c1 9 5 13 2 23z"/><path fill="#8fae5c" d="M18 24c4-5 9-6 14-6-5 3-8 6-10 11z"/><circle cx="16" cy="50" r="3" fill="#57732f"/><circle cx="46" cy="54" r="4" fill="#57732f"/>' + eye(24, 36, 6, 0, 2) + eye(41, 36, 5, 0, 2) + '<path fill="#5d7b37" d="M17 36c0-9 14-9 14 0zM35 36c0-8 12-8 12 0z"/><path fill="none" stroke="#31431a" stroke-width="2.6" stroke-linecap="round" d="M27 49q6 3 12-1"/>',
-  // Biscuit, a raccoon in a hi-vis vest
-  '<path fill="#6d6a68" d="M11 24 13 7l13 7h12l13-7 2 17z"/><path fill="#3a3837" d="M15 17l1-6 6 4zM49 17l-1-6-6 4z"/><path fill="#8b8784" d="M9 32c0-12 10-19 23-19s23 7 23 19-13 18-23 18S9 44 9 32z"/><path fill="#ece6da" d="M17 24q8-5 14 2h2q6-7 14-2l-3-6q-12-5-24 0z"/><path fill="#33302f" d="M10 34c3-9 14-10 19-3-2 8-14 12-19 3zM54 34c-3-9-14-10-19-3 2 8 14 12 19 3z"/>' + eye(23, 32, 4, 1, 0) + eye(41, 32, 4, 1, 0) + '<path fill="#ece6da" d="M24 42q8-9 16 0-3 7-8 7t-8-7z"/><path fill="#1f1c1b" d="M28 38h8l-4 5z"/><path fill="#e97f24" d="M10 64c0-9 6-14 14-15l8 8 8-8c8 1 14 6 14 15z"/><path fill="#f2ecd2" d="M17 51l5-1.500V64h-5zM42 49.500l5 1.500v13h-5z"/>',
-  // Captain Kelp, a lobster in a tiny captain's hat
-  '<path fill="none" stroke="#b05e3c" stroke-width="2.4" stroke-linecap="round" d="M23 22C16 14 10 12 4 14M41 22c7-8 13-10 19-8"/><path fill="#c9714a" d="M14 64c-3-22 2-44 18-44s21 22 18 44z"/><path fill="none" stroke="#9c4f30" stroke-width="2.5" d="M15 50q17 7 34 0M14 59q18 7 36 0"/><path fill="#c9714a" d="M3 60c-3-10 1-16 8-17l-3 8 7-4c1 8-4 14-12 13zM61 60c3-10-1-16-8-17l3 8-7-4c-1 8 4 14 12 13z"/>' + eye(25, 33, 5.5, 1, 0) + '<path stroke="#1f2226" stroke-width="2.2" d="M20 23 48 38"/><ellipse cx="40" cy="34" rx="6.5" ry="6" fill="#1f2226"/><path fill="none" stroke="#6e3119" stroke-width="2.6" stroke-linecap="round" d="M25 44q7 4 14-1"/><path fill="#f6f3ea" d="M21 16c-3-9 25-9 22 0z"/><path fill="#26313b" d="M20 15h24v5H20z"/><circle cx="32" cy="14" r="2.2" fill="#ffc928"/>',
-  // Nana Turbo, a tiny granny under an enormous perm shaped like a race helmet
-  '<path fill="#cfc6dc" d="M5 34C3 13 16 3 32 3s29 10 27 31c-1 9-5 14-9 16H14c-4-2-8-7-9-16z"/><g fill="none" stroke="#a89cba" stroke-width="2.2" stroke-linecap="round"><path d="M12 24q5-6 9 0M24 14q5-6 9 0M38 15q5-5 9 1M9 38q4-5 8 0M47 38q4-5 8 0M46 26q4-4 8 1"/></g><path fill="#e8b48f" d="M17 36c0-9 6-12 15-12s15 3 15 12-6 17-15 17-15-8-15-17z"/><path fill="#ffc928" d="M13 21q19-7 38 0v5q-19-6-38 0z"/>' + eye(25, 36, 4, 0, 0) + eye(39, 36, 4, 0, 0) + '<g fill="none" stroke="#6b4a86" stroke-width="2"><circle cx="25" cy="36" r="6"/><circle cx="39" cy="36" r="6"/><path d="M31 36h2"/></g><path fill="#a0463f" d="M26 46q6 5 12 0-6-2-12 0z"/><path fill="#4f8f86" d="M12 64c1-8 9-11 20-11s19 3 20 11z"/>',
-  // Gherkin, nervous, in a neck brace and goggles
-  '<path fill="#7f9c3a" d="M17 64c-4-20-5-34 0-46C20 9 26 4 33 4s13 6 15 15c3 13 2 27-1 45z"/><g fill="#5f7a26"><circle cx="24" cy="12" r="1.8"/><circle cx="41" cy="13" r="1.8"/><circle cx="19" cy="42" r="1.8"/><circle cx="45" cy="43" r="1.8"/><circle cx="32" cy="9" r="1.5"/></g><path fill="#6a4526" d="M14 24h37v6H14z"/><circle cx="25" cy="28" r="8.5" fill="#b78a4e"/><circle cx="41" cy="28" r="8.5" fill="#b78a4e"/>' + eye(25, 28, 6, 1.5, 1) + eye(41, 28, 6, -1.5, 1) + '<path fill="none" stroke="#38490f" stroke-width="2.5" stroke-linecap="round" d="M25 43l3-2 3 2 3-2 3 2 3-2"/><path fill="#efe8d8" d="M13 50q19-5 38 0l1 10q-20 5-40 0z"/><path fill="#cfc4ab" d="M13 54.500q19-4 38 0v2q-19-4-38 0z"/>',
-];
 const DRIVER_NAMES = ['Bolt', 'Dolores', 'Sir Crumb', 'Moss', 'Biscuit', 'Captain Kelp', 'Nana Turbo', 'Gherkin'];
 const DRIVER_TAGS = ['A worried toaster', 'A pigeon with her curlers in', 'A croissant of noble birth', 'A sleepy blob from the swamp', 'A raccoon on roadworks duty', 'A lobster far from the sea', 'All perm, no brakes', 'A gherkin who has seen things'];
-const driverOf = v => (Number.isInteger(v) && v >= 0 && v < FACES.length ? v : 0);
-const face = i => svg('0 0 64 64', FACES[driverOf(i)], 'face');
+const NO_FACE = '<path fill="#8494a1" d="M8 64c1-14 10-19 24-19s23 5 24 19z"/><circle cx="32" cy="27" r="16" fill="#8494a1"/>';
+const driverOf = v => (Number.isInteger(v) && v >= 0 && v < 64 ? v : 0);
+const face = i => svg('0 0 64 64', FACES[driverOf(i)] || NO_FACE, 'face');
 
 const logoSvg = (id, wide) => {
   const s = document.querySelector('#boot .logo')?.cloneNode(true);
@@ -96,12 +80,16 @@ const logoSvg = (id, wide) => {
 const MAP_ART = {
   city: () => svg('0 0 160 90', '<path fill="#53616d" d="M0 0h160v90H0z"/><path fill="#33566b" d="M0 58c40-8 60 10 98 2s42-14 62-10v18c-22-4-34 6-62 12S36 68 0 78z"/><path fill="#8b7a68" d="M8 6h24v18H8zM42 6h16v18H42zM112 6h16v28h-16zM8 34h24v16H8zM140 24h16v18h-16z"/><path fill="#a59a8a" d="M68 6h34v14H68zM42 34h34v14H42zM138 6h18v10h-18zM86 30h16v18H86zM112 76h34v12h-34zM12 82h34v8H12zM60 76h20v12H60z"/><path stroke="#f6f3ea" stroke-width="7" d="M107 44v32"/><path stroke="#ffc928" stroke-width="2" stroke-dasharray="4 3" d="M107 0v90M0 29h160"/>'),
   speedway: () => svg('0 0 160 90', '<path fill="#5d6b4c" d="M0 0h160v90H0z"/><rect x="13" y="10" width="134" height="70" rx="35" fill="none" stroke="#39434d" stroke-width="16"/><rect x="13" y="10" width="134" height="70" rx="35" fill="none" stroke="#f6f3ea" stroke-width="1.5" stroke-dasharray="6 5"/><path d="M60 72 74 18M100 72 86 18" fill="none" stroke="#ffc928" stroke-width="3" stroke-dasharray="6 4"/><path fill="#a59a8a" d="M112 38h20v14h-20z"/><path stroke="#fff" stroke-width="3" d="M46 3v14"/>'),
+  // river and marina to the west, tidy blocks, Centre Street with its trees and the courthouse spire
+  fernandina: () => svg('0 0 160 90', '<path fill="#c9b78f" d="M0 0h160v90H0z"/><path fill="#4d8794" d="M0 0h38l3 26-4 20 5 18-3 26H0z"/><path stroke="#e9dfc6" stroke-width="2.6" d="M40 32H14M40 58H10M20 32v-9M28 32v-9M18 58v10M27 58v10"/><path fill="#f6f3ea" d="M9 41l12-1-3 5h-7zM6 74l11-1-3 5H8z"/><path fill="#8a5a45" d="M54 5h16v13H54zM54 52h9v11h-9zM65 52h12v11H65zM80 26h9v11h-9zM116 52h18v11h-18zM140 27h14v10h-14z"/><path fill="#b9785a" d="M54 26h10v11H54zM66 26h11v11H66zM86 5h20v13H86zM84 52h11v11H84zM98 52h10v11H98zM118 5h12v13h-12zM138 5h16v13h-16zM54 72h22v13H54zM116 72h16v13h-16z"/><path fill="#ece2cc" d="M92 26h12v11H92zM86 72h18v13H86zM140 52h14v11h-14zM140 72h14v13h-14z"/><path stroke="#59626a" stroke-width="6" d="M44 44.500h116"/><path stroke="#59626a" stroke-width="3.5" d="M44 22h116M44 67.500h116M81 0v90M112 0v90M136 0v90"/><path stroke="#33383d" stroke-width="2.5" stroke-dasharray="1.5 1.5" d="M47 0v90"/><g fill="#5f7d43"><circle cx="58" cy="40.5" r="3"/><circle cx="72" cy="49" r="3"/><circle cx="90" cy="40.5" r="3"/><circle cx="104" cy="49" r="3"/><circle cx="131" cy="40.5" r="3"/><circle cx="146" cy="49" r="3"/><circle cx="60" cy="21" r="3"/><circle cx="96" cy="68" r="3"/></g><path fill="#9c3f33" d="M116 26h16v12h-16z"/><path fill="#f6f3ea" d="M121 21h6v10h-6z"/><path fill="#5b6670" d="M124 6l4 15h-8z"/>'),
 };
 const MAPS = [
   { id: 'city', name: 'City', blurb: 'Hide in alleys, tunnels and garages until time runs out.' },
   { id: 'speedway', name: 'Speedway', blurb: 'No hiding, just outrun them. One touch or too much damage and you explode. No repairs for anyone.' },
+  { id: 'fernandina', name: 'Fernandina Beach', blurb: 'Old Florida harbour town. Hide behind the Centre Street shops, down on the docks or in a porch-lined back street.', credit: 'Street layout © OpenStreetMap contributors', link: 'https://www.openstreetmap.org/copyright' },
 ];
-const mapOf = s => (s?.map === 'speedway' ? 'speedway' : 'city');
+const mapOf = s => (typeof s?.map === 'string' && s.map ? s.map : 'city');
+const mapArt = id => { const s = (MAP_ART[id] || MAP_ART.city)(); s.setAttribute('preserveAspectRatio', 'xMidYMid slice'); return s; };
 const CITY_ONLY = ['mode', 'hideTime', 'pulse'];
 const ruleKey = s => JSON.stringify([mapOf(s), s.mode, s.hideTime, s.seekTime, s.seekers, s.bots, s.rounds, s.pulse]);
 
@@ -124,7 +112,7 @@ export class UI extends EventTarget {
     super();
     this.root = root; root.classList.add('ui');
     this.screen = null; this.stack = []; this.net = { status: null, lobbies: [], name: '' };
-    this.lobby = null; this.ready = false; this.style = 0; this.driver = 0; this.driverNames = DRIVER_NAMES; this.styles = STYLE_LIST;
+    this.lobby = null; this.ready = false; this.style = 0; this.driver = 0; this.driverNames = DRIVER_NAMES; this.driverTags = DRIVER_TAGS; this.loadout = {}; this.decalSlot = 'bonnet'; this.decalCat = ''; this.decalColor = 0; this.styles = STYLE_LIST;
     let phone = false; try { phone = matchMedia('(pointer: coarse)').matches; } catch { /* old browser */ }
     this.prefs = load('hs-prefs', { quality: phone ? 'low' : 'high', volume: 0.8, invertPitch: false, touchSteer: 'stick', camera: 'chase', gore: 'red', lookSpeed: 1, invertLook: false, camShake: 1 });
     this.maps = MAPS; this.unstuck = { ready: true, left: 0 };
@@ -133,6 +121,7 @@ export class UI extends EventTarget {
     this.screens = {}; this._cache = new Map(); this._reduce = false;
     try { const m = matchMedia('(prefers-reduced-motion: reduce)'); this._reduce = m.matches; m.addEventListener?.('change', e => { this._reduce = e.matches; }); } catch { /* old browser */ }
 
+    this._padNav();
     this.hudEl = this._buildHUD();
     this.stage = h('.stage');
     this.over = h('.over', null, this.bannerEl = h('.banner', { hidden: true, role: 'status' }), this.toasts = h('.toasts', { role: 'status', 'aria-live': 'polite' }));
@@ -150,7 +139,7 @@ export class UI extends EventTarget {
   }
 
   _more() { // fade the bottom edge of a menu while there is more to scroll to
-    for (const b of this.stage.querySelectorAll('.body')) {
+    for (const b of this.stage.querySelectorAll('.body,.dgrid')) {
       const f = () => b.classList.toggle('more', b.scrollHeight - b.scrollTop - b.clientHeight > 6);
       if (!b.__more) { b.__more = 1; b.addEventListener('scroll', f, { passive: true }); try { const o = new ResizeObserver(f); o.observe(b); for (const c of b.children) o.observe(c); } catch { /* no fade */ } }
       f();
@@ -163,6 +152,7 @@ export class UI extends EventTarget {
     for (const k in this.prefs) if (p[k] !== undefined) this.prefs[k] = p[k];
     if (p.style !== undefined) this.style = styleOf(p.style);
     if (p.driver !== undefined) this.driver = driverOf(p.driver);
+    if (p.decals !== undefined) this.setDecals(p.decals);
   }
 
   setStyles(styles, style) {
@@ -170,15 +160,28 @@ export class UI extends EventTarget {
     if (style !== undefined) this.style = styleOf(style);
   }
   setDrivers(list, current) {
-    if (Array.isArray(list)) this.driverNames = DRIVER_NAMES.map((d, i) => str(list[i]?.name || (typeof list[i] === 'string' ? list[i] : ''), 16) || d);
+    if (Array.isArray(list) && list.length) {
+      this.driverNames = list.slice(0, 64).map((d, i) => str(d?.name || (typeof d === 'string' ? d : ''), 16) || DRIVER_NAMES[i] || `Driver ${i + 1}`);
+      this.driverTags = this.driverNames.map((_, i) => str(list[i]?.blurb || list[i]?.tag, 60) || DRIVER_TAGS[i] || '');
+    }
     if (current !== undefined) this.driver = driverOf(current);
+    if (this.screen === 'garage' && this._garageTab === 'driver') this._garageFill?.('driver');
+  }
+  // the packed string from decals.js: '' or null for a plain car
+  setDecals(packed) {
+    this._packed = typeof packed === 'string' ? packed.slice(0, 64) : '';
+    try { this.loadout = DECALS.unpackDecals(this._packed) || {}; } catch { this.loadout = {}; }
+    if (this.screen === 'garage' && this._garageTab === 'decals') this._garageFill?.('decals');
   }
   // [{id, name, blurb, preview: HTMLCanvasElement|null}]
   setMaps(list) {
     if (!Array.isArray(list)) return;
-    this.maps = MAPS.map(m => { const g = list.find(x => x?.id === m.id) || {}; return { ...m, name: str(g.name) || m.name, blurb: str(g.blurb, 160) || m.blurb, preview: g.preview || null }; });
+    // only the maps this build of the game can load, in its order
+    const maps = list.filter(g => g && typeof g.id === 'string' && g.id).map(g => { const m = MAPS.find(x => x.id === g.id) || {}; return { ...m, id: g.id, name: str(g.name) || m.name || str(g.id), blurb: str(g.blurb, 160) || m.blurb || '', preview: g.preview || null }; });
+    if (maps.length) this.maps = maps;
     this._rulesKey = null; if (this.screen === 'lobby') this._fillLobby();
   }
+  _map1(id) { return this.maps.find(m => m.id === id) || MAPS.find(m => m.id === id) || { id, name: str(id) || 'New map', blurb: 'Reload the page to get this map.' }; }
   // p 0..1 while a map is being built, null when it is in. Covers the view in a round, a thin bar in menus.
   setMapLoading(p, name) {
     const on = p != null, e = this.loadEl;
@@ -308,7 +311,7 @@ export class UI extends EventTarget {
       }
       const full = num(l.count) >= num(l.max, 12);
       this._text(r.name, str(l.name) || 'Lobby ' + str(l.code, 5));
-      this._text(r.sub, `${this.maps.find(m => m.id === mapOf(l)).name}. Hosted by ${str(l.host, 16) || 'someone'}. ${STATE[l.state] || STATE.lobby}`);
+      this._text(r.sub, `${this._map1(mapOf(l)).name}. Hosted by ${str(l.host, 16) || 'someone'}. ${STATE[l.state] || STATE.lobby}`);
       this._text(r.count, `${num(l.count)}/${num(l.max, 12)}`);
       if (!this.busy) { this._text(r.btn, full ? 'Full' : 'Join'); if (r.btn.disabled !== full) r.btn.disabled = full; }
     }
@@ -331,10 +334,9 @@ export class UI extends EventTarget {
   }
   _mapPick(id, put) { // put null: shown, not editable
     const el = h('div.maps' + (put ? '' : '.fixed'), put ? { role: 'radiogroup', 'aria-label': 'Map' } : null);
-    for (const m of this.maps) {
-      if (!put && m.id !== id) continue;
-      let art = MAP_ART[m.id]();
-      if (m.preview?.width) { art = h('canvas', { width: 320, height: 180 }); const s = Math.max(320 / m.preview.width, 180 / m.preview.height), w = m.preview.width * s, t = m.preview.height * s; try { art.getContext('2d').drawImage(m.preview, (320 - w) / 2, (180 - t) / 2, w, t); } catch { art = MAP_ART[m.id](); } }
+    for (const m of put ? this.maps : [this._map1(id)]) {
+      let art = mapArt(m.id);
+      if (m.preview?.width) { art = h('canvas', { width: 320, height: 180 }); const s = Math.max(320 / m.preview.width, 180 / m.preview.height), w = m.preview.width * s, t = m.preview.height * s; try { art.getContext('2d').drawImage(m.preview, (320 - w) / 2, (180 - t) / 2, w, t); } catch { art = mapArt(m.id); } }
       el.append(put ? h('button', { role: 'radio', 'aria-checked': String(m.id === id), onclick: () => { if (m.id !== id) put(m.id); } }, art, h('b', { textContent: m.name })) : h('div', null, art, h('b', { textContent: m.name })));
     }
     return el;
@@ -343,10 +345,10 @@ export class UI extends EventTarget {
     const map = mapOf(values);
     form.replaceChildren(this._mapPick(map, editable ? id => {
       values.map = id; // each map has its own usual length, unless the host picked another
-      if (id === 'speedway' && values.seekTime === 240) values.seekTime = 180; else if (id === 'city' && values.seekTime === 180) values.seekTime = 240;
+      if (id === 'speedway' && values.seekTime === 240) values.seekTime = 180; else if (id !== 'speedway' && values.seekTime === 180) values.seekTime = 240;
       this._fillRules(form, values, onchange, editable, skip); form.querySelector('[aria-checked=true]')?.focus({ preventScroll: true }); this._more();
       onchange({ ...values }, 'map');
-    } : null), h('p.hint', { textContent: this.maps.find(m => m.id === map).blurb }));
+    } : null), h('p.hint', { textContent: this._map1(map).blurb }), ...(this._map1(map).credit ? [this._mapCredit(this._map1(map))] : []));
     for (const f0 of FIELDS) {
       const f = map === 'speedway' && f0.speedway ? { ...f0, label: f0.speedway } : f0;
       if (skip.includes(f.key) || map === 'speedway' && CITY_ONLY.includes(f.key)) continue;
@@ -360,6 +362,7 @@ export class UI extends EventTarget {
       else form.append(h('div.rule', null, label, this._stepper(f, num(values[f.key], DEFAULT_SETTINGS[f.key]), put)));
     }
   }
+  _mapCredit(m) { return h('p.map-credit', null, h('a', { href: m.link, target: '_blank', rel: 'noopener', textContent: m.credit })); }
   _stepper(f, value, put) {
     const out = h('output', { textContent: f.show(value) });
     const btn = (d, label, path) => h('button', { 'aria-label': `${label} ${f.label.toLowerCase()}`, onclick: () => { value = clamp(value + d * f.step, f.min, f.max); sync(); put(value); } }, svg('0 0 24 24', path, 'line'));
@@ -487,21 +490,112 @@ export class UI extends EventTarget {
     if (Array.isArray(data?.styles)) this.setStyles(data.styles);
     if (data?.style !== undefined) this.style = styleOf(data.style);
     if (data?.driver !== undefined) this.driver = driverOf(data.driver);
-    const pick = h('div.pick'), about = h('p.about');
-    const fill = tab => {
-      this._garageTab = tab; const cars = tab === 'car', now = cars ? this.style : this.driver;
-      const say = i => about.replaceChildren(h('b', { textContent: cars ? this.styles[i].name : this.driverNames[i] }), h('span', { textContent: cars ? this.styles[i].tag : DRIVER_TAGS[i] }));
-      pick.className = 'pick ' + (cars ? 'cars' : 'drivers'); pick.setAttribute('aria-label', cars ? 'Car' : 'Driver');
-      pick.replaceChildren(...(cars ? this.styles.map(s => s.name) : this.driverNames).map((name, i) => h('button', { role: 'radio', 'aria-checked': String(i === now), onclick: e => {
-        this[cars ? 'style' : 'driver'] = i; for (const b of pick.children) b.setAttribute('aria-checked', String(b === e.currentTarget)); say(i); this._emit(cars ? 'style' : 'driver', cars ? { style: i } : { driver: i });
-      } }, cars ? side(i) : face(i), h('b', { textContent: name }))));
-      say(now); pick.setAttribute('role', 'radiogroup');
-      if (pick.isConnected) { pick.parentElement.scrollTop = 0; this._more(); }
+    if (data?.decals !== undefined) this.setDecals(data.decals);
+    const about = h('p.about'), holder = h('div'), board = this._board('Garage', {}, holder), body = board.querySelector('.body');
+    const fill = this._garageFill = tab => {
+      const was = this._garageTab; this._garageTab = tab;
+      board.firstChild.dataset.tab = tab; about.hidden = tab === 'decals';
+      if (tab === 'decals') holder.replaceChildren(this._decals()); else holder.replaceChildren(this._pick(tab === 'car', about));
+      body.scrollTop = 0; if (board.isConnected) this._more();
+      requestAnimationFrame(() => holder.querySelector('.pick [aria-checked=true],.dgrid [aria-checked=true]')?.scrollIntoView({ block: 'nearest' }));
+      if (tab === 'decals') this._emit('decalslot', { slot: this.decalSlot }); else if (was === 'decals') this._emit('decalslot', { slot: null });
     };
-    const tab = this._garageTab === 'driver' ? 'driver' : 'car', board = this._board('Garage', {}, pick);
-    board.querySelector('header').append(this._segment('Choose', [['car', 'Car'], ['driver', 'Driver']], tab, fill));
-    board.querySelector('.body').before(about); fill(tab);
+    const tab = ['car', 'driver', 'decals'].includes(this._garageTab) ? this._garageTab : 'car'; this._garageTab = tab;
+    board.querySelector('header').append(this._segment('Choose', [['car', 'Car'], ['driver', 'Driver'], ['decals', 'Decals']], tab, fill));
+    body.before(about); fill(tab);
     return board;
+  }
+  _pick(cars, about) {
+    const pick = h('div.pick' + (cars ? '.cars' : '.drivers'), { role: 'radiogroup', 'aria-label': cars ? 'Car' : 'Driver' }), names = cars ? this.styles.map(s => s.name) : this.driverNames, now = cars ? this.style : this.driver;
+    const say = i => about.replaceChildren(h('b', { textContent: names[i] || names[0] }), h('span', { textContent: (cars ? this.styles[i]?.tag : this.driverTags[i]) || '' }));
+    pick.append(...names.map((name, i) => h('button', { role: 'radio', 'aria-checked': String(i === now), onclick: e => {
+      this[cars ? 'style' : 'driver'] = i; for (const b of pick.children) b.setAttribute('aria-checked', String(b === e.currentTarget)); say(i); this._emit(cars ? 'style' : 'driver', cars ? { style: i } : { driver: i });
+    } }, cars ? side(i) : face(i), h('b', { textContent: name }))));
+    say(now); return pick;
+  }
+
+  // Decals: pick a panel, pick a sticker, pick its colour. The car itself is the preview.
+  _decals() {
+    const { DECALS: all, DECAL_CATS: cats, SLOTS: slots, DECAL_COLORS: colors } = DECALS, by = new Map(all.map(d => [d.id, d]));
+    if (!slots.some(s => s.key === this.decalSlot)) this.decalSlot = slots[0].key;
+    const here = () => this.loadout[this.decalSlot] || null, tidy = v => clamp(num(v) | 0, 0, colors.length - 1);
+    if (here()) this.decalColor = tidy(here().color);
+
+    const slotRow = h('div.dslots', { role: 'radiogroup', 'aria-label': 'Panel' }), catRow = h('div.dcats', { role: 'radiogroup', 'aria-label': 'Kind of decal' });
+    const grid = h('div.dgrid', { role: 'radiogroup', 'aria-label': 'Decals' }), name = h('b'), inks = h('div.dinks', { role: 'radiogroup', 'aria-label': 'Colour' }), foot = h('div.dfoot', null, name, inks);
+    // thumbnails are drawn as they scroll into view
+    const paint = c => { c.__todo = false; const d = by.get(c.__id), g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); try { DECALS.drawDecal(g, d.id, d.tint ? this.decalColor : 0, c.width); } catch { /* leave it blank */ } };
+    let look = null; try { look = new IntersectionObserver(es => { for (const e of es) { e.target.__seen = e.isIntersecting; if (e.isIntersecting && e.target.__todo) paint(e.target); } }, { root: grid, rootMargin: '80px' }); } catch { /* draw at once */ }
+    const px = Math.round(58 * Math.min(devicePixelRatio || 1, 2));
+
+    const change = (why) => { this._packed = DECALS.packDecals(this.loadout) || ''; sync(why); this._emit('decals', { decals: this._packed }); };
+    const put = id => { this.loadout = { ...this.loadout, [this.decalSlot]: id == null ? null : { id, color: this.decalColor } }; change(); };
+    const sync = why => {
+      const now = here(), d = now && by.get(now.id);
+      for (const b of slotRow.children) { b.setAttribute('aria-checked', String(b.__k === this.decalSlot)); b.classList.toggle('used', !!this.loadout[b.__k]); }
+      for (const b of grid.children) if (b.getAttribute('role') === 'radio') b.setAttribute('aria-checked', String(b.__id === (d ? d.id : null)));
+      this._text(name, d ? d.name : 'Nothing here yet'); inks.hidden = !d?.tint;
+      for (const b of inks.children) b.setAttribute('aria-checked', String(b.__i === this.decalColor));
+      if (why === 'ink') for (const c of grid.querySelectorAll('canvas')) if (by.get(c.__id).tint) { c.__todo = true; if (c.__seen || !look) paint(c); }
+    };
+    const tile = (text, icon, onclick, radio) => { const b = h('button.act', { role: radio ? 'radio' : null, onclick }, svg('0 0 24 24', icon, 'line'), h('span', { textContent: text })); b.__id = radio ? null : undefined; return b; };
+    const list = () => {
+      look?.disconnect();
+      grid.replaceChildren(
+        tile('None', '<circle cx="12" cy="12" r="8"/><path d="m6.5 6.5 11 11"/>', () => put(null), true),
+        tile('Surprise', '<path d="M5 5h14v14H5z"/><path d="M9 9h.01M15 9h.01M12 12h.01M9 15h.01M15 15h.01"/>', () => { this.loadout = DECALS.randomDecals((Math.random() * 2 ** 31) | 0) || {}; if (here()) this.decalColor = tidy(here().color); change('ink'); }),
+        tile('Clear all', '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>', () => { this.loadout = {}; change(); }),
+        ...all.filter(d => !this.decalCat || d.cat === this.decalCat).map(d => {
+          const c = h('canvas', { width: px, height: px }), b = h('button', { role: 'radio', title: d.name, 'aria-label': d.name, onclick: () => put(d.id) }, c); b.__id = c.__id = d.id; c.__todo = true; if (look) look.observe(c); else paint(c); return b;
+        }));
+      grid.scrollTop = 0; sync();
+    };
+    slotRow.append(...slots.map(s => { const b = h('button', { role: 'radio', textContent: s.name, onclick: () => { this.decalSlot = s.key; const tint = this.decalColor; if (here()) this.decalColor = tidy(here().color); sync(tint !== this.decalColor && 'ink'); this._emit('decalslot', { slot: s.key }); } }); b.__k = s.key; return b; }));
+    catRow.append(...['', ...cats].map(c => h('button', { role: 'radio', 'aria-checked': String(c === this.decalCat), textContent: c || 'All', onclick: e => { this.decalCat = c; for (const b of catRow.children) b.setAttribute('aria-checked', String(b === e.currentTarget)); e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'center', behavior: this._reduce ? 'auto' : 'smooth' }); list(); this._more(); } })));
+    inks.append(...colors.map((c, i) => { const b = h('button', { role: 'radio', title: c.name, 'aria-label': c.name, onclick: () => { this.decalColor = i; const d = here(); if (d) this.loadout = { ...this.loadout, [this.decalSlot]: { ...d, color: i } }; change('ink'); } }, h('i')); b.__i = i; b.firstChild.style.background = typeof c.hex === 'number' ? '#' + c.hex.toString(16).padStart(6, '0') : c.hex; return b; }));
+    list();
+    return h('div.decals', null, slotRow, catRow, grid, foot);
+  }
+
+  // ---- arrow keys and gamepad in menus ----
+  _step(dx, dy) { // focus the nearest control in that direction
+    const box = this.screen === 'game' ? null : this.stage; if (!box) return false;
+    const list = [...box.querySelectorAll('button:not(:disabled),input,a[href]')].filter(e => e.offsetParent), at = document.activeElement;
+    if (!list.length) return false;
+    if (!list.includes(at)) { (box.querySelector('.go:not(:disabled),.body [aria-checked=true]') || list[0]).focus(); return true; }
+    if (dx && at.type === 'range') { at.value = +at.value + dx * (+at.step || 1); at.dispatchEvent(new Event('input', { bubbles: true })); return true; }
+    const a = at.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2; let best = null, top = 1e9;
+    for (const e of list) {
+      if (e === at) continue;
+      const r = e.getBoundingClientRect();
+      const along = dx ? (dx > 0 ? r.left - a.right : a.left - r.right) : dy > 0 ? r.top - a.bottom : a.top - r.bottom; if (along < -6) continue;
+      const across = dx ? Math.max(0, r.top - ay, ay - r.bottom) : Math.max(0, r.left - ax, ax - r.right), off = dx ? Math.abs(r.top + r.height / 2 - ay) : Math.abs(r.left + r.width / 2 - ax);
+      const cost = Math.max(0, along) + across * 3 + off * 0.2; if (cost < top) { top = cost; best = e; }
+    }
+    if (!best) return false;
+    best.focus(); best.scrollIntoView({ block: 'nearest', inline: 'nearest' }); return true;
+  }
+  _padNav() {
+    addEventListener('keydown', e => {
+      const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.code];
+      if (!d || e.ctrlKey || e.metaKey || e.altKey || this.screen === 'game' || !this.screen || e.target?.matches?.('input:not([type=range])') || (d[0] && e.target?.type === 'range')) return;
+      if (this._step(...d)) e.preventDefault();
+    });
+    let was = {}, next = 0, on = false;
+    const tick = () => {
+      let g = null; try { g = [...(navigator.getGamepads?.() || [])].find(p => p?.connected && p.axes.length >= 2); } catch { /* blocked by the frame */ }
+      if (!g) { on = false; return; }
+      requestAnimationFrame(tick);
+      const down = i => !!g.buttons[i]?.pressed, hit = i => { const n = down(i), h = n && !was[i]; was[i] = n; return h; };
+      const a = hit(0), b = hit(1), start = hit(9), menu = this.screen && this.screen !== 'game' && !document.hidden, fresh = this.screen !== was.screen; was.screen = this.screen;
+      if (!menu || fresh) return;
+      const x = (down(15) ? 1 : 0) - (down(14) ? 1 : 0) || (Math.abs(g.axes[0]) > 0.6 ? Math.sign(g.axes[0]) : 0), y = (down(13) ? 1 : 0) - (down(12) ? 1 : 0) || (Math.abs(g.axes[1]) > 0.6 ? Math.sign(g.axes[1]) : 0), now = performance.now();
+      if (!x && !y) next = 0; else if (now >= next) { next = now + (next ? 130 : 340); this.root.classList.add('is-pad'); if (Math.abs(g.axes[1]) > Math.abs(g.axes[0]) || !x) this._step(0, y); else this._step(x, 0); }
+      if (a) { const f = document.activeElement; if (this.stage.contains(f)) f.click(); else this._step(0, 1); }
+      if (this.screen === 'paused' && (b || start)) this._emit('resume'); else if (b && this.screen !== 'lobby') this.stage.querySelector('.back')?.click(); // leaving a lobby takes a deliberate press
+    };
+    const go = () => { if (!on) { on = true; requestAnimationFrame(tick); } };
+    addEventListener('gamepadconnected', go); go();
   }
   _slider(label, id, value, min, max, step, put) {
     const el = h('input', { id, type: 'range', min, max, step }), paint = () => el.style.setProperty('--v', (el.value - min) / (max - min) * 100 + '%');
@@ -517,7 +611,7 @@ export class UI extends EventTarget {
         return h('li', null, link ? h('a', { href: c.url, target: '_blank', rel: 'noopener', textContent: str(c.title, 140) }) : h('b', { textContent: str(c.title, 140) }), h('span', { textContent: `${str(c.by, 80)}. ${str(c.licence, 40)}` }));
       })); this._more();
     }).catch(() => { note.textContent = 'The list didn’t load. Go back and try again.'; });
-    return this._board('Sound credits', {}, note, list);
+    return this._board('Credits', {}, ...MAPS.filter(m => m.credit).map(m => h('p.map-credit', null, `${m.name}: `, h('a', { href: m.link, target: '_blank', rel: 'noopener', textContent: m.credit }))), h('h3', { textContent: 'Sounds' }), note, list);
   }
   _settings() {
     const p = this.prefs, put = k => v => { p[k] = v; this._emit('settings', { ...p }); };
@@ -533,7 +627,7 @@ export class UI extends EventTarget {
       this._slider('Mouse look speed', 'look-speed', p.lookSpeed, 0.3, 2.5, 0.1, put('lookSpeed')),
       this._switch('Flip up and down when looking', !!p.invertLook, put('invertLook')),
       this._switch('Flip front and back tilt', !!p.invertPitch, put('invertPitch')),
-      h('button.link', { textContent: 'Sound credits', onclick: () => this._open('credits') }));
+      h('button.link', { textContent: 'Credits', onclick: () => this._open('credits') }));
   }
   _help() {
     const dev = this.root.classList.contains('is-touch') ? 'touch' : this.root.classList.contains('is-pad') ? 'pad' : 'keys';
@@ -547,12 +641,15 @@ export class UI extends EventTarget {
       h('div.rulesay', null,
         h('p', null, h('b.blue', { textContent: 'Blue cars hide.' }), ' You get a head start. Park somewhere sneaky, lights off, and stay out of sight until time runs out.'),
         h('p', null, h('b.red', { textContent: 'Red cars seek.' }), ' Touch a blue car with yours to catch it. Listen for engines and horns.'),
+        h('p', { textContent: 'When a hider honks, every seeker gets a blue horn on the mini map at that spot. By default all hiders honk every 40 s, so don’t stay put.' }),
         h('p', { textContent: 'Hard hits bend your car and make it slower. Repair it when you can, then get moving again.' }),
         h('p', { textContent: 'Lean into a barrier or kerb at speed and it launches you. Hit it flat and it just hurts.' }),
         h('p', { textContent: 'Flip or roll in the air and land it on your wheels for a small boost.' }),
         h('p', { textContent: 'Most buildings break if you hit them fast enough. Drive in to hide, or bring a small one down.' }),
         h('p', { textContent: 'The city doesn’t stop for you. Buses run their routes, the drawbridge lifts on a timer and the wrecking ball always wins.' }),
+        h('p', { textContent: 'Fernandina Beach plays by the same rules in a small Florida harbour town. The docks end in water, so mind the edge.' }),
         h('p', { textContent: 'On the speedway nobody hides and red leaves the garage at once. One touch from red or too much damage and a blue car explodes, then comes back red. Red cars that wreck restart from the garage. No repairs for anyone.' }),
+        h('p', { textContent: 'Choose your car, your driver and up to four decals in the garage.' }),
         h('p', { textContent: 'Wedged in somewhere? Pause and choose “Unstuck my car”.' })),
       h('div', null, this._segment('Controls for', [['touch', 'Touch'], ['keys', 'Keyboard'], ['pad', 'Gamepad']], dev, fill), table)));
   }
@@ -653,7 +750,8 @@ export class UI extends EventTarget {
     this._text(e.time, d.phase === 'hide' ? String(Math.max(0, Math.ceil(t))) : mmss(t));
     this._data(hud, 'rush', d.phase === 'seek' && t <= 30 || d.phase === 'hide' && t <= 5 ? '1' : '0');
     this._text(e.left, String(num(d.hidersLeft))); this._text(e.leftOf, race ? 'still running' : `of ${num(d.hidersTotal)} hiding`);
-    this._text(e.area, str(d.area, 28));
+    const heard = (d.minimap?.blips || []).filter(b => b?.kind === 'ping' && num(b.age) < 0.45).length; // the area name gives way while horns are fresh
+    this._text(e.area, heard ? `${heard === 1 ? 'Horn' : heard + ' horns'} heard` : str(d.area, 28)); this._data(e.area, 'heard', heard ? '1' : '0');
 
     this._text(e.kmh, String(Math.round(Math.abs(num(d.speedKmh)) * 0.621371)));
     const g = d.gear; this._text(e.gear, g === -1 || g === 'R' ? 'R' : g === 0 || g == null ? 'N' : String(g).slice(0, 2));
@@ -710,16 +808,34 @@ export class UI extends EventTarget {
     try { g.drawImage(m.canvas, -half - x0, -half - z0, half * 2, half * 2); } catch { /* zero-size canvas while loading */ }
     const cos = Math.cos(yaw), sin = Math.sin(yaw), u = dpr * (M.size > 130 ? 1.15 : 1), lim = px / 2 - 9 * u;
     g.lineJoin = 'round';
+    let pings = null;
     for (const b of m.blips || []) {
       if (!b || !Number.isFinite(b.x) || !Number.isFinite(b.z)) continue;
+      if (b.kind === 'ping') { (pings ||= []).push(b); continue; }
       const dx = (b.x - x0) * s, dz = (b.z - z0) * s; let x = px / 2 + dx * cos - dz * sin, y = px * 0.6 + dx * sin + dz * cos;
       const far = Math.abs(x - px / 2) > lim || Math.abs(y - px / 2) > lim; x = clamp(x, px / 2 - lim, px / 2 + lim); y = clamp(y, px / 2 - lim, px / 2 + lim);
       g.setTransform(1, 0, 0, 1, x, y); g.fillStyle = b.team === 'red' ? '#ff3b40' : b.team === 'blue' ? '#4d8dff' : '#c3ccd4'; g.strokeStyle = '#fff'; g.lineWidth = 1.5 * u;
-      if (b.kind === 'ping' || b.kind === 'honk') { // a horn heard, not a car seen
+      if (b.kind === 'honk') { // a horn heard, not a car seen
         const k = (performance.now() % 1200) / 1200; g.beginPath(); g.arc(0, 0, 4 * u, 0, 7); g.fill(); g.strokeStyle = g.fillStyle; g.globalAlpha = 1 - k; g.beginPath(); g.arc(0, 0, (4 + k * 12) * u, 0, 7); g.stroke(); g.globalAlpha = 1;
       } else if (far || b.yaw == null) { g.beginPath(); g.arc(0, 0, 3.6 * u, 0, 7); g.fill(); g.stroke(); } else { g.rotate(yaw - num(b.yaw)); arrow(g, 5.2 * u); }
     }
     g.setTransform(1, 0, 0, 1, px / 2, px * 0.6); g.fillStyle = team === 'red' ? '#e5262b' : team === 'blue' ? '#1f6bff' : '#8b9096'; g.strokeStyle = '#fff'; g.lineWidth = 2 * u; arrow(g, 7.5 * u);
+    // horns heard: the place a hider honked, drawn last and hard to miss. Freshest on top.
+    if (pings) for (const b of pings.sort((p, q) => num(q.age) - num(p.age))) {
+      const age = clamp(num(b.age), 0, 1), dx = (b.x - x0) * s, dz = (b.z - z0) * s, tx = px / 2 + dx * cos - dz * sin, ty = px * 0.6 + dx * sin + dz * cos, edge = px / 2 - 21 * u;
+      const x = clamp(tx, px / 2 - edge, px / 2 + edge), y = clamp(ty, px / 2 - edge, px / 2 + edge), off = Math.hypot(tx - x, ty - y) > 3 * u, r = 8 * u;
+      g.setTransform(1, 0, 0, 1, x, y); g.globalAlpha = age < 0.5 ? 1 : Math.max(0.12, 1 - (age - 0.5) * 1.75);
+      const solid = g.globalAlpha;
+      for (const lag of this._reduce ? [0] : [0, 0.5]) {
+        const k = this._reduce ? 0.35 : (performance.now() / 1000 + lag) % 1, w = r + k * 20 * u;
+        g.globalAlpha = solid * (1 - k); g.lineWidth = 5 * u; g.strokeStyle = '#1f6bff'; g.beginPath(); g.arc(0, 0, w, 0, 7); g.stroke(); g.lineWidth = 2 * u; g.strokeStyle = '#fff'; g.beginPath(); g.arc(0, 0, w, 0, 7); g.stroke();
+      }
+      g.globalAlpha = solid; g.fillStyle = '#1f6bff'; g.strokeStyle = '#fff'; g.lineWidth = 2 * u; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); g.stroke();
+      if (off) { g.save(); g.rotate(Math.atan2(ty - y, tx - x) + Math.PI / 2); g.fillStyle = '#fff'; g.beginPath(); g.strokeStyle = '#1f6bff'; g.lineWidth = 1.5 * u; g.moveTo(0, -r * 2.35); g.lineTo(r * 0.95, -r * 1.25); g.lineTo(-r * 0.95, -r * 1.25); g.closePath(); g.fill(); g.stroke(); g.restore(); }
+      g.scale(r / 12, r / 12); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(-7, -2.5); g.lineTo(-3.5, -2.5); g.lineTo(2, -6.5); g.lineTo(2, 6.5); g.lineTo(-3.5, 2.5); g.lineTo(-7, 2.5); g.fill();
+      g.lineWidth = 1.8; g.lineCap = 'round'; g.beginPath(); g.arc(1.5, 0, 4.2, -0.8, 0.8); g.stroke(); g.lineCap = 'butt';
+    }
+    g.globalAlpha = 1;
   }
 
   // ---- moments ----

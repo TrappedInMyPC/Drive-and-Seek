@@ -1,10 +1,11 @@
 // Vehicle: a custom ray-cast car on a rapier dynamic body, its damage state, networking and visuals.
 // Physics runs without a renderer: when ctx.scene is missing (or ctx.headless is set) no meshes are built.
 import * as THREE from 'three';
-import { GRAVITY, TEAM_COLOR, GROUPS, DRIVERS, clamp, lerp, damp } from './config.js?v=myae73s4';
-import { STYLES, PANELS, COM_H, MASS, panelCentres } from './vehicle-styles.js?v=myae73s4';
-import { buildCarMesh } from './vehicle-mesh.js?v=myae73s4';
-import { shapeOf } from './vehicle-body.js?v=myae73s4';
+import { GRAVITY, TEAM_COLOR, GROUPS, DRIVERS, clamp, lerp, damp } from './config.js?v=myamfccv';
+import { STYLES, PANELS, COM_H, MASS, panelCentres } from './vehicle-styles.js?v=myamfccv';
+import { buildCarMesh } from './vehicle-mesh.js?v=myamfccv';
+import { shapeOf } from './vehicle-body.js?v=myamfccv';
+import { packDecals, unpackDecals } from './decals.js?v=myamfccv';
 
 export { STYLES, buildCarMesh, PANELS, COM_H };
 
@@ -47,7 +48,7 @@ function pointVel(b, x, y, z) {
 }
 
 export class Vehicle {
-  constructor(ctx, { mode = 'local', team = 'blue', style = 0, pos = [0, 0, 0], yaw = 0, driver = 0 } = {}) {
+  constructor(ctx, { mode = 'local', team = 'blue', style = 0, pos = [0, 0, 0], yaw = 0, driver = 0, decals = '' } = {}) {
     this.ctx = ctx; this.id = nextId++;
     this.mode = mode; this.team = team;
     this.style = STYLES[style | 0] ? style | 0 : 0;
@@ -70,10 +71,10 @@ export class Vehicle {
     this._makeBody();
     this._setup();
 
-    this.driver = 0; this.hideDriver = false; this.setDriver(driver);
+    this.driver = 0; this.hideDriver = false; this.setDriver(driver); this.setDecals(decals);
     const visual = ctx.scene && !ctx.headless;
     if (visual) {
-      this.mesh = buildCarMesh({ style: this.style, color: TEAM_COLOR[team] ?? TEAM_COLOR.grey, quality: ctx.quality || 'med', spot: mode === 'local', driver: this.driver });
+      this.mesh = buildCarMesh({ style: this.style, color: TEAM_COLOR[team] ?? TEAM_COLOR.grey, quality: ctx.quality || 'med', spot: mode === 'local', driver: this.driver, decals: this._decals });
       this.group.add(this.mesh.group);
       ctx.scene.add(this.group);
     }
@@ -819,7 +820,7 @@ export class Vehicle {
     if (this.mesh) {
       this.mesh.update(dt, {
         wheels: this.wheels, brake: this.braking, reverse: this.reversing, lights: this.lights && this._wreckT < 0, boost: this.boosting,
-        damage: this.damage, char: this._wreckT, speed: this.speed, accel: this._visAccel(dt), rpm: this.rpm, steer: this.steerAngle, air: this.airTime, hideDriver: this.hideDriver, near: this.mode === 'local',
+        damage: this.damage, char: this._wreckT, speed: this.speed, accel: this._visAccel(dt), rpm: this.rpm, steer: this.steerAngle, air: this.airTime, hideDriver: this.hideDriver, honk: this.honk, drift: this.drifting, near: this.mode === 'local',
       });
     }
     for (const d of this._debris) {
@@ -835,6 +836,10 @@ export class Vehicle {
 
   // ---------------------------------------------------------------- control from the game
   setTeam(t) { this.team = TEAM_COLOR[t] !== undefined ? t : 'grey'; this.mesh?.setColor(TEAM_COLOR[this.team]); }
+  /** Stickers: a string from decals.js packDecals. Anything unknown is ignored. */
+  setDecals(packed) { const s = packDecals(unpackDecals(packed)); if (s === this._decals) return; this._decals = s; this.mesh?.setDecals(s); }
+  get decals() { return this._decals || ''; }
+
   /** Which character is at the wheel, 0..7. */
   setDriver(i) { this.driver = num(i) ? clamp(i | 0, 0, DRIVERS.length - 1) : 0; this.mesh?.setDriver(this.driver); }
   headlights(on) { this.lights = !!on; }

@@ -1,6 +1,6 @@
 // Bot drivers: A* on the city graph, look-ahead steering with corner speeds,
 // hiders that park, hold their nerve and run, seekers that only know what they have seen or heard.
-import { H, GROUPS, clamp, rng } from './config.js?v=myae73s4';
+import { H, GROUPS, clamp, rng } from './config.js?v=myamfccv';
 
 /* ------------------------------------------------------------------ navigation */
 
@@ -35,7 +35,7 @@ export function getNav(graph) {
     width: new Float32Array(m),        // clear width per edge, measured the first time a bot plans over it
     // filled in by surveyGraph: sideways offset that clears an obstacle on the centre line, extra cost, blocked nodes
     shift: new Float32Array(m), toll: new Float32Array(m), badNode: new Uint8Array(n), badSpot: null, surveyed: false,
-    gated: null, jump: new Uint8Array(m),      // edges that close at times (drawbridge); edges that cross thin air
+    gated: null, jump: new Uint8Array(m), drop: new Uint8Array(m),      // edges that close at times (drawbridge); edges that cross thin air
     // blackboard shared by the bots in this browser
     clock: 0, claims: new Map(), chasers: new Map(), checked: null,
   };
@@ -80,6 +80,41 @@ function surveyGraph(nav, physics, RAPIER, map) {
       }
     }
   }
+  // anywhere else an edge over open water or a gap is no road at all
+  else {
+    const ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
+    for (let e = 0; e < nav.m; e++) {
+      const a = A[e], b = B[e], n = Math.max(2, Math.ceil(nav.len[e] / 5));
+      if (map.edgeOpen && !map.edgeOpen(e, 0) || nav.toll[e]) continue;
+      for (let k = 0; k <= n; k++) {
+        const t = k / n, x = X[a] + (X[b] - X[a]) * t, y = Y[a] + (Y[b] - Y[a]) * t, z = Z[a] + (Z[b] - Z[a]) * t;
+        ray.origin.x = x; ray.origin.y = y + 1; ray.origin.z = z;
+        if (map.outOfBounds?.(x, y + 0.5, z) || !physics.castRay(ray, 3.6, true, undefined, GROUPS.rayWorld)) { nav.toll[e] = 900; break; }
+      }
+    }
+  }
+  // bare piers that lead nowhere: under 5 m to the edge on both sides and no railing. No place to turn a car round.
+  if (map.id !== 'speedway') {
+    const side = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }), dn = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
+    const slim = new Uint8Array(nav.m);
+    for (let e = 0; e < nav.m; e++) {
+      const a = A[e], b = B[e], l = nav.len[e];
+      if (l < 0.3 || nav.toll[e]) continue;
+      const x = (X[a] + X[b]) / 2, y = (Y[a] + Y[b]) / 2, z = (Z[a] + Z[b]) / 2, nx = -(Z[b] - Z[a]) / l, nz = (X[b] - X[a]) / l;
+      slim[e] = [5, -5].every((s) => {
+        side.origin.x = x; side.origin.y = y + 0.6; side.origin.z = z; side.dir.x = nx * Math.sign(s); side.dir.z = nz * Math.sign(s);
+        if (physics.castRay(side, 5, true, undefined, GROUPS.rayWorld)) return false;
+        dn.origin.x = x + nx * s; dn.origin.y = y + 0.6; dn.origin.z = z + nz * s;
+        return !physics.castRay(dn, 3, true, undefined, GROUPS.rayWorld);
+      }) ? 1 : 0;
+    }
+    const ways = new Uint16Array(nav.n);
+    for (let e = 0; e < nav.m; e++) if (!nav.toll[e]) { ways[A[e]]++; ways[B[e]]++; }
+    for (let more = true; more;) {
+      more = false;
+      for (let e = 0; e < nav.m; e++) if (slim[e] && !nav.toll[e] && (ways[A[e]] < 2 || ways[B[e]] < 2)) { nav.toll[e] = 900; ways[A[e]]--; ways[B[e]]--; more = true; }
+    }
+  }
   if (typeof map.edgeOpen === 'function') {
     const g = new Uint8Array(nav.m);
     let any = false;
@@ -87,10 +122,23 @@ function surveyGraph(nav, physics, RAPIER, map) {
     if (any) nav.gated = g;
   }
   // hide spots nobody can drive to are left out: something solid on them, or the way in is shut
+  const down = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
   nav.badSpot = Uint8Array.from(spots, ({ pos }) => {
     o.x = pos[0]; o.y = pos[1] + 1.3; o.z = pos[2];
     const g = nearestEdge(nav, pos[0], pos[1], pos[2], null, gEdge);
-    return nav.toll[g.e] || physics.intersectionWithShape(o, rot, ball, undefined, GROUPS.rayWorld) ? 9 : 0;
+    if (nav.toll[g.e] || physics.intersectionWithShape(o, rot, ball, undefined, GROUPS.rayWorld)) return 9;
+    // the last bit off the road network has to be solid ground with nothing in the way
+    const dx = pos[0] - g.x, dy = pos[1] - g.y, dz = pos[2] - g.z, l = Math.hypot(dx, dz);
+    if (l < 2 || map.id === 'speedway') return 0;
+    if (l > 30) return 9;
+    d.x = dx / l; d.y = dy / l; d.z = dz / l; o.x = g.x; o.y = g.y + 1.4; o.z = g.z;
+    if (physics.castShape(o, rot, d, ball, 0, l, true, NO_KINEMATIC, GROUPS.rayWorld)) return 9;
+    for (let k = 1; k < l; k += 1.5) {
+      down.origin.x = g.x + d.x * k; down.origin.y = g.y + d.y * k + 1; down.origin.z = g.z + d.z * k;
+      const h = physics.castRay(down, 2.6, true, undefined, GROUPS.rayWorld);
+      if (!h || map.outOfBounds?.(down.origin.x, down.origin.y + 0.2 - h.timeOfImpact, down.origin.z)) return 9;
+    }
+    return 0;
   });
 }
 
@@ -299,7 +347,7 @@ const WHISK = [-0.26, 0, 0.26];
 const WHEELBASE = 2.65, LAT_LIMIT = 17.5, MAX_STEER = 0.62;
 const NO_PHASE = { lobby: 1, over: 1 };
 let staggerSeed = 0;
-const reach = { d: 0 };
+const reach = { e: -1, d: 0, x: 0, y: 0, z: 0 };
 
 export class BotDriver {
   constructor(ctx, city, vehicle, { skill = 0.5, seed = 1 } = {}) {
@@ -317,6 +365,7 @@ export class BotDriver {
     this.tick = staggerSeed++ * 5;
     this.now = this.nav.clock;
     this.track = city.id === 'speedway' && city.lapLine?.length > 8 ? getLap(city.lapLine) : null;
+    this.keen = city.id === 'fernandina' ? 0.72 : 1;               // short blocks, low houses: everybody is always near somebody
     this.topSpeed = this.track ? (this._role === 'seeker' ? 32 : 38.5) + 8 * this.skill : 19 + 14 * this.skill;
     this.lastX = vehicle.position.x; this.lastZ = vehicle.position.z; this.clock = null;
     this._gate = (e, gone) => this.gateCost(e, gone);
@@ -351,7 +400,7 @@ export class BotDriver {
     this.stuckT = 0; this.stuckN = 0; this.ancX = this.ancZ = 1e9; this.ancT = 0; this.stuckX = 1e9; this.stuckZ = 1e9;
     this.backT = 0; this.backSteer = 0; this.shoveT = 0; this.flipT = 0; this.noDirectT = 0;
     this.nextPath = 0; this.hideUntil = 0; this.lights = null; this.turning = false;
-    this.holdUntil = -1; this.aimErr = 0; this.pursuit = 0; this.tired = this.rest = -1; this.lapI = -1; this.dir = 1; this.lane = 0; this.laneTo = 0; this.brakeT = 0; this.nextDash = this.now + 16 + this.rand() * 14; this.waiting = false;
+    this.holdUntil = this.shyT = -1; this.pinX = this.pinZ = 1e9; this.pinT = 0; this.aimErr = 0; this.pursuit = 0; this.tired = this.rest = -1; this.lapI = -1; this.dir = 1; this.lane = 0; this.laneTo = 0; this.brakeT = 0; this.nextDash = this.now + 16 + this.rand() * 14; this.waiting = false;
     this.wander = 0; this.wasHonk = false; this.searchLeft = 0; this.boostHold = 0;
   }
 
@@ -433,7 +482,7 @@ export class BotDriver {
     }
 
     this.unflip(dt);
-    if (!v.grounded && v.airTime > 0.12) { this.fly(inp); if (this.leap) this.leapAir(inp); return; }
+    if (!v.grounded && v.airTime > 0.12) { this.fly(inp); if (this.leap) this.leapAir(inp); if (this.pinned(dt, cars)) this.stuckT = 0; return; }   // hung up with the wheels off the ground counts as stuck
     this.whiskers();
 
     if (this.state === 'hidden') { this.hold(inp); return; }
@@ -444,7 +493,8 @@ export class BotDriver {
     else if (this.path) this.follow(inp);
     else if (this.state === 'race') this.race(inp);
     else this.hold(inp);
-    if (!this.leap) { this.dodge(inp, cars); this.avoidHazards(inp); }
+    if (!this.leap) { this.dodge(inp, cars); this.avoidHazards(inp); this.mindTheEdge(inp); }
+    if (this.pinned(dt, cars)) return;
     this.watchStuck(inp, dt, cars);
 
     if (!Number.isFinite(inp.steer)) inp.steer = 0;
@@ -612,7 +662,7 @@ export class BotDriver {
       if (c.vehicle.honk && d < hd) { hd = d; honker = c; }
       const vv = c.vehicle.velocity;
       const moving = vv.x * vv.x + vv.z * vv.z > 4;
-      const range = moving ? 75 + 40 * this.skill : 22 + 20 * this.skill;
+      const range = (moving ? 75 + 40 * this.skill : 22 + 20 * this.skill) * this.keen;
       if (d > range) continue;
       if (d > 9 && (dx * this.fx + dz * this.fz) / d < (c.id === this.targetId ? -0.4 : cone)) continue;
       let rank = d;
@@ -730,6 +780,7 @@ export class BotDriver {
     let total = 0;
     for (let i = 0; i < n; i++) {
       c[i] = 99;
+      if (i < n - 1) this.edgeWidth(path.edges[i]);
       if (i) total += Math.hypot(path[i][0] - path[i - 1][0], path[i][2] - path[i - 1][2]);
       if (i === 0 || i === n - 1) continue;
       const ax = path[i][0] - path[i - 1][0], az = path[i][2] - path[i - 1][2];
@@ -756,7 +807,17 @@ export class BotDriver {
     const nx = -(nav.Z[b] - nav.Z[a]) / l, nz = (nav.X[b] - nav.X[a]) / l;
     const x = (nav.X[a] + nav.X[b]) / 2, y = (nav.Y[a] + nav.Y[b]) / 2 + 1, z = (nav.Z[a] + nav.Z[b]) / 2;
     const p = this.hit(x, y, z, nx, 0, nz, 9), q = this.hit(x, y, z, -nx, 0, -nz, 9);
-    return (nav.width[e] = (p ? p.timeOfImpact : 9) + (q ? q.timeOfImpact : 9));
+    let wp = p ? p.timeOfImpact : 9, wq = q ? q.timeOfImpact : 9;
+    if (!this.track) { // a pier or a quayside has no walls, but it ends all the same
+      const r = this.ray, map = this.city;
+      const firm = (d) => {
+        r.origin.x = x + nx * d; r.origin.y = y + 0.4; r.origin.z = z + nz * d; r.dir.x = 0; r.dir.y = -1; r.dir.z = 0;
+        const g = this.ctx.physics.castRay(r, 3.6, true, undefined, GROUPS.rayWorld);
+        return !!g && !map.outOfBounds?.(r.origin.x, y + 0.6 - g.timeOfImpact, r.origin.z);
+      };
+      for (const s of [1, -1]) for (let d = 1.2; d < (s > 0 ? wp : wq); d += 1.1) if (!firm(d * s)) { if (s > 0) wp = d; else wq = d; nav.drop[e] = 1; break; }
+    }
+    return (nav.width[e] = wp + wq);
   }
 
   /** Signed angle from the nose to a point, + = right. */
@@ -795,6 +856,7 @@ export class BotDriver {
     for (let i = bi + 1; i < n; i++) {
       const c = this.corner[i], pe = i < n - 1 ? path.edges[i] : -1;
       if (pe >= 0 && this.nav.jump[pe] && dist < leap) leap = dist;
+      if (pe >= 0 && this.nav.drop[pe] && this.nav.width[pe] < 11) want = Math.min(want, Math.sqrt(100 + 2 * BRAKE_G * Math.max(0, dist - 4)));     // take it easy on the pier
       if (gated && pe >= 0 && gated[pe] && dist < 60 && gated[path.edges[bi]] !== 1 && !this.mayCross(pe, dist, v, eager)) {
         want = Math.min(want, dist < 9 ? 0 : Math.sqrt(2 * 7 * (dist - 9)));     // wait well back from the raised leaf
         if (dist < 22 && v < 2.5) this.waiting = true;
@@ -811,12 +873,17 @@ export class BotDriver {
       if (dist > 95 && got) { dist = this.tail(i + 1, dist); break; }
     }
     this.remaining = dist;
+    this.ledge = path.edges[bi] >= 0 && this.nav.drop[path.edges[bi]] === 1;
+    if (this.ledge && this.nav.width[path.edges[bi]] < 11) want = Math.min(want, 10);
+    this.allowed = want;
 
     if (this.state === 'travel') {
-      want = Math.min(want, Math.max(2.6, Math.sqrt(2 * 6 * Math.max(0, dist - 1))));
-      if (dist < 1.6 || (dist < 5 && Math.abs(this.angleTo(ax, az)) > 1.5)) { this.park(inp); return; }
+      const end = this.ledge ? 4 : 1;                               // stop well short of a pier's end
+      want = Math.min(want, Math.max(2.6, Math.sqrt(2 * 6 * Math.max(0, dist - end))));
+      if (dist < end + 0.6 || (dist < 5 && Math.abs(this.angleTo(ax, az)) > 1.5)) { this.park(inp); return; }
     } else if (this._role === 'seeker' && this.state !== 'chase') {
-      want = Math.min(want, Math.max(7, Math.sqrt(2 * 7 * dist)));
+      want = Math.min(want, this.ledge ? Math.max(dist > 4 ? 2.5 : 0, Math.sqrt(2 * 5 * Math.max(0, dist - 4))) : Math.max(7, Math.sqrt(2 * 7 * dist)));
+      if (this.ledge && dist < 5) this.remaining = 0;               // the end of the pier is near enough
     }
     if (leap < 130 || this.nav.jump[path.edges[bi]]) want = 60;               // flat out, or land short
     this.steerTo(inp, ax, az, want);
@@ -845,18 +912,27 @@ export class BotDriver {
     const abs = Math.abs(ang);
     // Way on is behind: spin round where there is room, otherwise back out along the path.
     if (this.turning ? abs > 0.85 : abs > 1.9 && v < 10) {
-      if (!this.turning || this.tick % THINK === 0) this.width = this.sideRoom();
-      this.turning = true;
-      if (this.width > 7.6 && !(this.whisk[1] * this.whiskLen < 2.6 && v > -1)) {
-        inp.steer = Math.sign(ang);
-        // handbrake plus power spins the car on the spot, but only while it is slow
-        if (v > 4.6) { inp.throttle = -1; return; }
-        inp.throttle = v > 2.5 ? 0.2 : v > 1 ? 0.5 : 1; inp.drift = v > -1;
-      } else {
+      if (!this.turning || this.tick % THINK === 0) this.width = Math.min(this.sideRoom(), this.sideRoom(2.2 + Math.max(0, v) * 0.4), this.ledge && this.path ? this.nav.width[this.path.edges[Math.min(this.pi, this.path.edges.length - 1)]] || 18 : 18);
+      if (!this.turning) { this.turning = true; this.turnMode = this.width > 8.6 ? 'spin' : 'back'; this.turnT = this.turnStop = 0; this.turnX = this.px; this.turnZ = this.pz; }
+      // one manoeuvre at a time, seen through until it is done or blocked: no dithering between forwards and backwards
+      this.turnT += H;
+      this.turnStop = Math.abs(v) < 0.5 && Math.abs(this.vehicle.angularVelocity?.y || 0) < 0.5 ? this.turnStop + H : 0;
+      const go = (mode) => { this.turnMode = mode; this.turnT = this.turnStop = 0; this.turnX = this.px; this.turnZ = this.pz; };
+      if (this.turnMode === 'back') {
+        if (this.turnStop > 0.7) go('nudge');
+        else if (this.width > 9.2 && this.turnT > 0.5 && Math.hypot(this.px - this.turnX, this.pz - this.turnZ) > 3) go('spin');
+      } else if (this.turnMode === 'nudge') { if (this.turnT > 1.1 || this.turnStop > 0.6) go('back'); }
+      else if (this.turnStop > 0.6 || this.turnT > 4) go('back');
+      if (this.turnMode === 'back') {
         const L = Math.max(3, Math.hypot(x - this.px, z - this.pz));
         inp.steer = abs > 1.6 ? clamp(Math.atan(WHEELBASE * 2.2 * Math.sin(ang) / L) / MAX_STEER, -1, 1) : -Math.sign(ang);
-        inp.throttle = v > 1 ? -1 : v > -6.5 ? -0.8 : 0;
+        inp.throttle = v > 1 ? -1 : v > -6.5 ? -0.85 : 0;
+        return;
       }
+      inp.steer = Math.sign(ang);
+      // handbrake plus power spins the car on the spot, but only while it is slow
+      if (v > 4.6) { inp.throttle = -1; return; }
+      inp.throttle = v > 2.5 ? 0.2 : v > 1 ? 0.5 : 1; inp.drift = v > -1 && this.turnMode === 'spin';
       return;
     }
     this.turning = false;
@@ -880,8 +956,8 @@ export class BotDriver {
   }
 
   /** Free width across the car, wall to wall. */
-  sideRoom() {
-    const y = this.py + 0.45, l = this.hit(this.px, y, this.pz, this.fz, 0, -this.fx, 6), r = this.hit(this.px, y, this.pz, -this.fz, 0, this.fx, 6);
+  sideRoom(ahead = 0) {
+    const y = this.py + 0.45, X = this.px + this.fx * ahead, Z = this.pz + this.fz * ahead, l = this.hit(X, y, Z, this.fz, 0, -this.fx, 6), r = this.hit(X, y, Z, -this.fz, 0, this.fx, 6);
     return (l ? l.timeOfImpact : 6) + (r ? r.timeOfImpact : 6);
   }
 
@@ -974,6 +1050,31 @@ export class BotDriver {
     return map.edgeOpen(e, t) && map.edgeOpen(e, t + 1.6) && (dist > 16 || map.edgeOpen(e, this.clock));
   }
 
+  /** Nothing to drive on ahead (quayside, pier end, drained canal), or the far side of the map's edge: stop short of it. */
+  mindTheEdge(inp) {
+    if (this.track || this.leap || this.backT > 0) return;
+    const v = this.speed, map = this.city, off = this.now < this.shyT;
+    // keeping to the line at the right pace: the planned road knows where the quay ends
+    const steady = this.path && this.ledge && v < this.allowed + 3;
+    if (this.tick % 5 === 0 && v > 2.5 && !this.turning && !steady) {
+      const vel = this.vehicle.velocity, h = Math.hypot(vel.x, vel.z) || 1, d = 3.2 + v * v / 26 + v * 0.12, r = this.ray;
+      let bad = false;
+      for (let k = 1; k <= 2 && !bad; k++) {
+        const x = this.px + vel.x / h * d * k / 2, z = this.pz + vel.z / h * d * k / 2;
+        r.origin.x = x; r.origin.y = this.py + 1.2; r.origin.z = z; r.dir.x = 0; r.dir.y = -1; r.dir.z = 0;
+        const g = this.ctx.physics.castRay(r, 9, true, undefined, GROUPS.rayWorld), y = g ? this.py + 1.2 - g.timeOfImpact : this.py - 9;
+        // ramps and steps on a planned road are expected; a drop of more than a car's height off it is not, and water never is
+        const next = this.path?.[Math.min(this.pi + 1, this.path.length - 1)], down = next && next[1] < this.py - 1.6;
+        if (map.outOfBounds?.(x, y + 0.2, z) || (!down && y < this.py - 2.6 - d * 0.22)) bad = true;
+      }
+      if (bad) { // a path round it, if there is one, instead of the straight line
+        this.shyT = this.now + 0.45; this.noDirectT = this.now + 2.2; this.nextPath = 0;
+        if (this.state === 'chase') this.goSeen(); 
+      }
+    }
+    if (this.now < this.shyT && (off || v > 2.5) && v > 1) { inp.throttle = -1; inp.boost = false; inp.drift = false; }
+  }
+
   /** Buses, the wrecking ball, sweeping arms: brake for what will cross our nose, steer round the rest. */
   avoidHazards(inp) {
     const list = this.city.hazards;
@@ -983,7 +1084,7 @@ export class BotDriver {
       const z = list[i], p = z.position;
       if (!p || z.kind === 'bridge') continue;
       const dx = p.x - this.px, dz = p.z - this.pz;
-      const r = z.kind === 'bus' ? 2.1 : Math.min(z.radius || 1.5, 4.5);
+      const r = z.kind === 'bus' ? 2.1 : z.kind === 'train' ? Math.min(z.radius || 3, 6) : Math.min(z.radius || 1.5, 4.5);
       if (Math.abs(p.y - this.py) > r + 3 || dx * dx + dz * dz > 75 * 75) continue;
       const ahead = dx * this.fx + dz * this.fz;
       if (ahead < -r) continue;
@@ -1182,7 +1283,7 @@ export class BotDriver {
     }
     const goal = J.big ? 51 : 39.5, need = J.l.minSpeed;
     let want = goal;
-    if (!J.big && foot > 28) want = foot > 122 ? 34 : 27.5;                  // a long bend leads to the cuts: tidy in, boost out
+    if (!J.big && foot > 28) want = foot > 122 ? 34 : 26.5;                  // a long bend leads to the cuts: tidy in, boost out
     const a = aim(s + clamp(6 + 0.42 * v, 8, 26));
     const ang = Math.abs(this.angleTo(a[0], a[2]));
     if (foot > 0) {
@@ -1191,7 +1292,7 @@ export class BotDriver {
       const g = P[J.lip], h = P[J.lip - 1], rx = g[0] - h[0], rz = g[2] - h[2];
       const wide = foot > 18 ? bd : Math.abs((this.px - g[0]) * rz - (this.pz - g[2]) * rx) / (Math.hypot(rx, rz) || 1);
       const last = foot < v * v / 26 + 14;                                  // the last chance to stop before the ramp
-      if (this.now > J.since + 12 || (last && (reach < need - 0.5 || wide > (foot > 18 ? 5 : foot > 7 ? 3 : 2) || ang > (foot > 18 ? 0.85 : foot > 7 ? 0.45 : 0.2))) || bd > 16) { this.endLeap('aborted'); this.brakeT = this.now + 0.8; inp.throttle = -1; return false; }
+      if (this.now > J.since + 12 || (last && (reach < need - 0.5 || wide > (foot > 18 ? 5 : foot > 7 ? 3 : 2.4) || ang > (foot > 18 ? 0.85 : foot > 7 ? 0.5 : 0.32))) || bd > 16) { this.endLeap('aborted'); this.brakeT = this.now + 0.8; inp.throttle = -1; return false; }
     } else if (v < need * 0.55) { this.endLeap('aborted'); return false; }
     this.runTo(inp, a[0], a[2], want);
     if (v < goal - 1 && ang < (J.big ? 0.16 : 0.24) && foot < (J.big ? 85 : 30)) inp.boost = true;
@@ -1344,7 +1445,7 @@ export class BotDriver {
     // back out if we were pushing forward, pull forward if we were reversing
     this.backDir = inp.throttle > 0 ? -1 : 1;
     this.backSteer = (n % 3 === 0 ? 1 : -1) * (Math.sign(ang) || 1) * (this.backDir < 0 ? 1 : -1);
-    this.backT = 0.8 + this.rand() * 0.5 + Math.min(n, 4) * 0.2;
+    this.backT = 1.9 + Math.min(n, 4) * 0.25; this.backX = this.px; this.backZ = this.pz; this.backGo = 2.8 + this.rand() + Math.min(n, 4) * 0.7;
     this.turning = false;
     if (n >= 3 && this.path) {
       if (this.spot >= 0 && this.remaining < 25) this.nav.badSpot[this.spot]++;       // nobody gets in there
@@ -1357,15 +1458,28 @@ export class BotDriver {
     if (n >= 6) this.rescue(cars);
   }
 
+  /** Whatever the reason: a bot that wants to be somewhere and has not left a 5 m circle for 6 s is put back on the road. */
+  pinned(dt, cars) {
+    if (this.waiting || this.state === 'hidden' || this.vehicle.frozen || Math.hypot(this.px - this.pinX, this.pz - this.pinZ) > 5) { this.pinX = this.px; this.pinZ = this.pz; this.pinT = 0; return false; }
+    if ((this.pinT += dt) < 5.5) return false;
+    let close = 1e9;
+    for (const c of cars) if (c.vehicle !== this.vehicle && c.alive !== false) { const p = c.vehicle.position; close = Math.min(close, Math.hypot(p.x - this.px, p.z - this.pz)); }
+    if (this.state === 'chase' && close < 9 && this.pinT < 9) return false;      // it is busy ramming somebody
+    if (close < 60 && this.pinT < 8.5) return false;             // not in front of somebody, if it can still sort itself out
+    this.pinT = 0; this.stuckN = 20; this.rescue(cars, true);
+    return true;
+  }
+
   backOut(inp, dt) {
     this.backT -= dt;
+    if (Math.hypot(this.px - this.backX, this.pz - this.backZ) > this.backGo) { this.backT = 0; this.shoveT = 0; }     // far enough for a second run at it
     inp.throttle = 0.85 * this.backDir; inp.steer = this.backSteer;
     if (Math.abs(this.speed) < 0.5) this.shoveT += dt; else this.shoveT = 0;
     if (this.shoveT > 0.55) { this.shoveT = 0; this.backDir = -this.backDir; this.backSteer = -this.backSteer; }
   }
 
   /** Last resort, only when nobody can be looking: put the car back on the road. */
-  rescue(cars) {
+  rescue(cars, move = false) {
     for (const c of cars) {
       if (c.vehicle === this.vehicle || c.alive === false) continue;
       const p = c.vehicle.position;
@@ -1374,6 +1488,12 @@ export class BotDriver {
     const nav = this.nav, e = nearestEdge(nav, this.px, this.py, this.pz, null, reach);
     if (!(e.e >= 0)) return;
     const a = nav.A[e.e], b = nav.B[e.e];
+    if (move) { // not back into the very same corner: along to the end of that road, whichever is free
+      for (const i of Math.hypot(nav.X[a] - this.px, nav.Z[a] - this.pz) > Math.hypot(nav.X[b] - this.px, nav.Z[b] - this.pz) ? [a, b] : [b, a]) {
+        if (nav.badNode[i] || nav.toll[e.e] || cars.some((c) => c.vehicle !== this.vehicle && Math.hypot(c.vehicle.position.x - nav.X[i], c.vehicle.position.z - nav.Z[i]) < 6)) continue;
+        e.x = nav.X[i]; e.y = nav.Y[i]; e.z = nav.Z[i]; break;
+      }
+    }
     const yaw = Math.atan2(-(nav.X[b] - nav.X[a]), -(nav.Z[b] - nav.Z[a]));
     this.vehicle.respawn?.([e.x, e.y + 0.1, e.z], yaw, { keepDamage: true });
     this.stuckN = 0; this.path = null;

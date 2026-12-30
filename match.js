@@ -11,8 +11,8 @@
 //
 // On the speedway every round is played as mode 'blowout': no hiding time, and a blue car that is
 // touched by a red one or wrecked blows up and comes back red in the garage.
-import { cleanSettings, botIndex, MAX_BOTS } from './net.js?v=myae73s4';
-import { DEFAULT_SETTINGS, CAR_COUNT, DRIVERS } from './config.js?v=myae73s4';
+import { cleanSettings, botIndex, MAX_BOTS } from './net.js?v=myamfccv';
+import { DEFAULT_SETTINGS, CAR_COUNT, DRIVERS } from './config.js?v=myamfccv';
 
 export const PHASES = ['lobby', 'hide', 'seek', 'over'];
 export const TAG_RANGE = 9;
@@ -20,6 +20,7 @@ export const OVER_TIME = 10;
 export const PULSE_EVERY = 40;
 export const LOAD_WAIT = 6;     // seconds a start waits for everybody's map
 const MODES = ['infection', 'classic', 'blowout'];
+const TOWNS = ['city', 'fernandina'];  // maps played by the hide and seek rules
 const GARAGE = 14;              // spawns of each side on the speedway
 export const MAX_BREAKS = 320;  // walls broken per round; later ones do not count for anybody
 export const BREAK_IDS = 4000;  // wall ids are 0 .. BREAK_IDS - 1
@@ -76,16 +77,16 @@ export function encodeState(m, msLeft) {
     const by = e.by !== null && index.has(e.by) ? b36(index.get(e.by), 35) : '_';
     return `${e.key}${b36(role, 23)}${b36(e.spawn, 35)}${by}${b36(e.seeks, 35)}${b36(e.score, 36 ** 5 - 1)}.${b36(e.survived, 36 ** 3 - 1)}${e.respawns ? `-${b36(e.respawns, 35)}` : ''}`;
   }).join(';');
-  return [4, m.seq, PHASES.indexOf(m.phase), m.round, m.rounds, m.uid, Math.round(msLeft), m.length, MODES.indexOf(m.mode),
+  return [5, m.seq, PHASES.indexOf(m.phase), m.round, m.rounds, m.uid, Math.round(msLeft), m.length, MODES.indexOf(m.mode) + 3 * Math.max(0, TOWNS.indexOf(m.map)),
     m.winner === 'red' ? 1 : m.winner === 'blue' ? 2 : 0, Math.round(m.base), roster, encodeBreaks(m.broken)];
 }
 // Returns null for anything that is not a complete, sane state.
 export function decodeState(a) {
-  if (!Array.isArray(a) || a.length !== 13 || a[0] !== 4 || typeof a[11] !== 'string' || a[11].length > 1200) return null;
+  if (!Array.isArray(a) || a.length !== 13 || a[0] !== 5 || typeof a[11] !== 'string' || a[11].length > 1200) return null;
   const n = a.slice(1, 11);
   if (!n.every((v) => Number.isInteger(v) && v >= 0 && v <= 2 ** 40)) return null;
   const [seq, phase, round, rounds, uid, msLeft, length, mode, winner, base] = n;
-  if (phase > 3 || round > 99 || rounds > 99 || length > 3600 || msLeft > 3600e3 || mode > 2 || winner > 2 || base > 7200e3) return null;
+  if (phase > 3 || round > 99 || rounds > 99 || length > 3600 || msLeft > 3600e3 || mode > 5 || winner > 2 || base > 7200e3) return null;
   const broken = decodeBreaks(a[12]);
   if (!broken) return null;
   const entries = new Map();
@@ -104,7 +105,7 @@ export function decodeState(a) {
   const keys = [...entries.keys()];
   bys.forEach((b, i) => { if (b !== '_') entries.get(keys[i]).by = keys[parseInt(b, 36)] ?? null; });
   return {
-    seq, phase: PHASES[phase], round, rounds, uid, msLeft, length, mode: MODES[mode],
+    seq, phase: PHASES[phase], round, rounds, uid, msLeft, length, mode: MODES[mode % 3], map: mode % 3 === 2 ? 'speedway' : TOWNS[mode / 3 | 0],
     winner: [null, 'red', 'blue'][winner], base, entries, broken,
   };
 }
@@ -114,7 +115,7 @@ const shuffle = (a) => {
   return a;
 };
 const blankModel = () => ({
-  seq: 0, phase: 'lobby', round: 0, rounds: 0, uid: 1 + Math.floor(Math.random() * 1e6), length: 0, mode: 'infection', winner: null, base: 0, entries: new Map(), broken: [],
+  seq: 0, phase: 'lobby', round: 0, rounds: 0, uid: 1 + Math.floor(Math.random() * 1e6), length: 0, mode: 'infection', map: 'city', winner: null, base: 0, entries: new Map(), broken: [],
 });
 
 export class Match extends EventTarget {
@@ -280,7 +281,7 @@ export class Match extends EventTarget {
       }
     }
     if (!l) return;
-    for (const p of l.players.values()) this._known.set(keyOf(p.id), { id: p.id, name: p.name, style: p.style, driver: p.driver });
+    for (const p of l.players.values()) this._known.set(keyOf(p.id), { id: p.id, name: p.name, style: p.style, driver: p.driver, decals: p.decals });
     if (l.hostId !== this._hostId) {
       this._hostId = l.hostId;
       const now = this.net.clock.now();
@@ -416,6 +417,7 @@ export class Match extends EventTarget {
     }));
     m.round = round;
     m.rounds = s.rounds;
+    if (round === 1 || m.map === 'speedway' !== race) m.map = race ? 'speedway' : TOWNS.includes(s.map) ? s.map : 'city';
     m.mode = race ? 'blowout' : s.mode;
     m.winner = null;
     m.broken = [];
@@ -584,7 +586,7 @@ export class Match extends EventTarget {
     const who = bot >= 0 ? { id: `bot${bot}`, name: BOT_NAMES[bot], ...botLook(bot, this._looks) } : this._known.get(e.key);
     if (!who) return null; // their presence has not arrived yet
     return {
-      id: who.id, name: who.name, team: e.team, alive: e.alive, isBot: bot >= 0, isMe: who.id === l.me, style: who.style, driver: who.driver,
+      id: who.id, name: who.name, team: e.team, alive: e.alive, isBot: bot >= 0, isMe: who.id === l.me, style: who.style, driver: who.driver, decals: who.decals,
       score: e.score, spawn: e.spawn, startTeam: e.start, survived: e.survived, by: e.by === null ? null : this._idOf(e.by),
       spawnTeam: this._spawnTeam(e), respawns: e.respawns,
     };
@@ -657,7 +659,7 @@ export class Match extends EventTarget {
     let roster;
     if (inLobby) {
       roster = [...l.players.values()].map((p, i) => ({
-        id: p.id, name: p.name, team: 'grey', alive: true, isBot: false, isMe: p.isMe, style: p.style, driver: p.driver, score: 0, spawn: i,
+        id: p.id, name: p.name, team: 'grey', alive: true, isBot: false, isMe: p.isMe, style: p.style, driver: p.driver, decals: p.decals, score: 0, spawn: i,
         startTeam: 'blue', survived: 0, by: null, spawnTeam: 'blue', respawns: 0,
       }));
     } else roster = [...m.entries.values()].map((e) => this._row(e, l)).filter(Boolean);
@@ -679,7 +681,7 @@ export class Match extends EventTarget {
     s.waitingFor = this._starting ? this._notLoaded() : [];
     // A running round keeps its own map and mode whatever the lobby says.
     s.settings = inLobby ? { ...l.settings } : {
-      ...l.settings, map: race ? 'speedway' : 'city', mode: m.mode, ...(m.phase === 'seek' ? { seekTime: m.length } : {}),
+      ...l.settings, map: race ? 'speedway' : m.map, mode: m.mode, ...(m.phase === 'seek' ? { seekTime: m.length } : {}),
       ...(race ? { hideTime: 0, pulse: false } : {}),
     };
     s.timeLeft = inLobby ? 0 : Math.max(0, (this._deadline - this._now()) / 1000);

@@ -5,24 +5,26 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { H, GRAVITY, GROUPS, DRIVERS, clamp } from './config.js?v=myae73s4';
-import { buildCity } from './city.js?v=myae73s4';
-import { buildTrack } from './track.js?v=myae73s4';
-import { Vehicle, STYLES } from './vehicle.js?v=myae73s4';
-import { teach } from './p2p-room.js?v=myae73s4';
-import { Net, defaultsFor } from './net.js?v=myae73s4';
-import { Match } from './match.js?v=myae73s4';
-import { UI } from './ui.js?v=myae73s4';
-import { Input } from './input.js?v=myae73s4';
-import { Audio2 } from './audio.js?v=myae73s4';
-import { BotDriver } from './bots.js?v=myae73s4';
-import { FX, ChaseCam } from './fx.js?v=myae73s4';
-import { Pedestrians } from './peds.js?v=myae73s4';
-import { LensSplat } from './lens.js?v=myae73s4';
+import { H, GRAVITY, GROUPS, DRIVERS, clamp } from './config.js?v=myamfccv';
+import { buildCity } from './city.js?v=myamfccv';
+import { buildTrack } from './track.js?v=myamfccv';
+import { Vehicle, STYLES } from './vehicle.js?v=myamfccv';
+import { teach } from './p2p-room.js?v=myamfccv';
+import { Net, defaultsFor } from './net.js?v=myamfccv';
+import { Match } from './match.js?v=myamfccv';
+import { UI } from './ui.js?v=myamfccv';
+import { Input } from './input.js?v=myamfccv';
+import { Audio2 } from './audio.js?v=myamfccv';
+import { BotDriver } from './bots.js?v=myamfccv';
+import { FX, ChaseCam } from './fx.js?v=myamfccv';
+import { Pedestrians } from './peds.js?v=myamfccv';
+import { LensSplat } from './lens.js?v=myamfccv';
+import { packDecals, randomDecals } from './decals.js?v=myamfccv';
 
 const CITY_SEED = 7;
 const MAPS = {
   city: { name: 'City', build: buildCity, blurb: 'Alleys, tunnels, traffic and walls you can smash through. Hide, then outrun them.' },
+  fernandina: { name: 'Fernandina Beach', build: async (...a) => (await import('./fern.js?v=myamfccv')).buildFernandina(...a), blurb: 'Downtown on Amelia Island: Centre Street, the harbour and the old depot. City rules.' },
   speedway: { name: 'Speedway', build: buildTrack, blurb: 'No hiding, just outrun them. One touch or too much damage and you explode. No repairs.' },
 };
 const CAMERA_NAMES = { chase: 'Close behind', far: 'Far behind', cockpit: 'Driver’s seat', hood: 'Bonnet', bumper: 'Bumper' };
@@ -32,7 +34,7 @@ const isTouch = matchMedia('(pointer: coarse)').matches;
 
 // ---------- saved preferences ----------
 const prefs = {
-  quality: isTouch ? 'low' : 'high', volume: 0.8, invertPitch: false, touchSteer: 'stick', camera: 'chase', style: 0, driver: 0, gore: 'red', lookSpeed: 1, invertLook: false, camShake: 1,
+  quality: isTouch ? 'low' : 'high', volume: 0.8, invertPitch: false, touchSteer: 'stick', camera: 'chase', style: 0, driver: 0, decals: '', gore: 'red', lookSpeed: 1, invertLook: false, camShake: 1,
 };
 try { Object.assign(prefs, JSON.parse(localStorage.getItem('hs-prefs') || '{}')); } catch { /* storage off */ }
 const savePrefs = () => { try { localStorage.setItem('hs-prefs', JSON.stringify(prefs)); } catch { /* storage off */ } };
@@ -53,6 +55,7 @@ let screen = 'loading';          // what the player is looking at
 let paused = false;
 let spectate = null;             // id being watched
 let dprScale = 1;
+let garageView = null;            // the part of the car being decorated
 const cars = new Map();          // id -> { id, vehicle, driver, isMe, isBot }
 let lastPhase = 'lobby', lastUid = null;
 let tagWait = new Map();
@@ -112,11 +115,13 @@ function spawnFor(row, i) {
   return list[(row.spawn ?? i) % list.length];
 }
 
+const decalsOf = (row) => (row.isBot ? packDecals(randomDecals(strHash(row.id + row.style))) : row.decals || '');
+const strHash = (s) => [...String(s)].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0, 7);
 function addCar(row, i) {
   const isBot = !!row.isBot;
   const mode = row.isMe ? 'local' : isBot && net.lobby?.isHost ? 'bot' : 'remote';
   const sp = spawnFor(row, i);
-  const vehicle = new Vehicle(ctx, { mode, team: row.team === 'red' ? 'red' : 'blue', style: row.style | 0, driver: row.driver | 0, pos: sp.pos, yaw: sp.yaw });
+  const vehicle = new Vehicle(ctx, { mode, team: row.team === 'red' ? 'red' : 'blue', style: row.style | 0, driver: row.driver | 0, decals: decalsOf(row), pos: sp.pos, yaw: sp.yaw });
   const car = { id: row.id, vehicle, mode, isMe: !!row.isMe, isBot, driver: null, ghost: false };
   if (mode === 'bot') car.driver = new BotDriver(ctx, city, vehicle, { skill: 0.35 + ((i * 37) % 50) / 100, seed: i + 1 });
   vehicle.on('impact', (e) => {
@@ -199,6 +204,8 @@ function syncRoster() {
     if (car.boom) return; // turns red when it leaves the garage again
     car.vehicle.mortal = car.vehicle.repairLocked = onSpeedway();
     car.vehicle.durability = onSpeedway() && car.isBot ? 1.8 : 1; // bots bump into more things than people do
+    const art = decalsOf(row);
+    if (car.art !== art) { car.art = art; car.vehicle.setDecals?.(art); }
     if (car.team !== team) { car.team = team; car.vehicle.setTeam(team); }
     if (car.driver) car.driver.role = team === 'red' ? 'seeker' : 'hider';
     const ghost = row.alive === false;
@@ -267,6 +274,7 @@ match.addEventListener('caught', (ev) => {
     const p = car.vehicle.position.toArray();
     fx.burst('tag', p, [0, 1, 0], 1);
     audio.play('caught', { pos: p, power: 1 });
+    car.vehicle.mesh?.driver?.react?.('caught');
   }
   if (victim === meId()) {
     ui.tagFlash();
@@ -319,6 +327,7 @@ function checkTags(now) {
 
 // ---------- screens ----------
 function go(name, data) {
+  if (name !== 'garage') garageView = null;
   screen = name;
   paused = name === 'paused';
   ui.show(name, data);
@@ -369,7 +378,7 @@ const onUI = (type, fn) => ui.addEventListener(type, (ev) => { audio.unlock(); f
 onUI('solo', async ({ settings }) => {
   try {
     await net.createSolo({ ...defaultsFor(settings?.map), bots: 5, ...settings });
-    net.setSelf({ style: prefs.style, driver: prefs.driver, ready: true, loaded: mapId });
+    net.setSelf({ style: prefs.style, driver: prefs.driver, decals: prefs.decals, ready: true, loaded: mapId });
     await ensureMap();
     if (net.lobby?.solo) match.start();
   } catch (e) { say(e); }
@@ -377,14 +386,14 @@ onUI('solo', async ({ settings }) => {
 onUI('create', async (d) => {
   try {
     await net.createLobby({ name: d.name, isPublic: d.isPublic, max: d.max || 8, settings: { ...defaultsFor(d.settings?.map), ...d.settings } });
-    net.setSelf({ style: prefs.style, driver: prefs.driver, ready: true, loaded: mapId });
+    net.setSelf({ style: prefs.style, driver: prefs.driver, decals: prefs.decals, ready: true, loaded: mapId });
     refreshLobby(); go('lobby');
   } catch (e) { say(e); }
 });
 async function joinCode(code) {
   try {
     await net.joinLobby(String(code || '').trim());
-    net.setSelf({ style: prefs.style, driver: prefs.driver, ready: true, loaded: mapId });
+    net.setSelf({ style: prefs.style, driver: prefs.driver, decals: prefs.decals, ready: true, loaded: mapId });
     refreshLobby();
     await ensureMap();
     if (!net.lobby) return;
@@ -398,6 +407,8 @@ onUI('rematch', () => match.start());
 onUI('ready', ({ ready }) => net.setSelf({ ready }));
 onUI('style', ({ style }) => { prefs.style = style | 0; savePrefs(); net.setSelf({ style: prefs.style }); audio.preload?.(prefs.style); showGarage(); });
 onUI('driver', ({ driver }) => { prefs.driver = driver | 0; savePrefs(); net.setSelf({ driver: prefs.driver }); garage?.v.setDriver(prefs.driver); });
+onUI('decals', ({ decals }) => { prefs.decals = String(decals || ''); savePrefs(); net.setSelf({ decals: prefs.decals }); garage?.v.setDecals?.(prefs.decals); });
+onUI('decalslot', ({ slot }) => { garageView = slot || null; turnGarage(); });
 onUI('name', ({ name }) => { net.setName(name); refreshNet(); });
 onUI('resume', () => { go('game'); input.lockMouse(); });
 onUI('pause', () => go('paused'));
@@ -445,9 +456,15 @@ function showGarage() {
   const turn = screen === 'garage' ? 2.86 : 0; // nose towards the garage camera
   if (garage?.style !== prefs.style || garage.turn !== turn) {
     hideGarage();
-    garage = { style: prefs.style, turn, v: new Vehicle(ctx, { mode: 'local', team: 'blue', style: prefs.style, driver: prefs.driver, pos: sp.pos, yaw: sp.yaw + turn }) };
+    garage = { style: prefs.style, turn, v: new Vehicle(ctx, { mode: 'local', team: 'blue', style: prefs.style, driver: prefs.driver, decals: prefs.decals, pos: sp.pos, yaw: sp.yaw + turn }) };
     garage.v.headlights?.(true);
   }
+}
+const SIDE_ON = { bonnet: 0.8, sides: -0.4, roof: 0.4, boot: 4 };   // how far the garage car turns to show the part being decorated
+function turnGarage() {
+  if (!garage) return;
+  const sp = city.spawns.menu;
+  garage.v.respawn(sp.pos, sp.yaw + garage.turn + (screen === 'garage' && SIDE_ON[garageView] || 0));
 }
 function hideGarage() { if (garage) { garage.v.dispose(); garage = null; } }
 
@@ -532,6 +549,7 @@ function smashWalls() {
 }
 const syncBreaks = () => { if (city?.setBroken && inMatch()) city.setBroken(match.state.broken || []); };
 match.addEventListener('break', syncBreaks);
+match.addEventListener('pulse', () => { if (myRow()?.team === 'red') ui.toast('Horns! Every hider is marked on your map.', 'info'); });
 
 function step() {
   const st = match.state;
@@ -650,7 +668,7 @@ function placeCamera(dt, pad) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1;
   const inGarage = screen === 'garage';
   const a = sp.yaw + 2.5 + Math.sin(menuT * 0.12) * 0.55 * calm + (inGarage ? 4.2 + Math.sin(menuT * 0.25) * 0.55 * calm : close ? 0.25 : 0);
-  const r = inGarage ? 7.4 : close ? 6.6 : 8.5, h = inGarage ? 2 : close ? 1.7 : 2.1;
+  const r = inGarage ? 7.4 : close ? 6.6 : 8.5, h = inGarage ? (garageView === 'roof' ? 4.6 : garageView === 'bonnet' || garageView === 'boot' ? 3.2 : 2) : close ? 1.7 : 2.1;
   tmp.set(sp.pos[0] + Math.sin(a) * r, sp.pos[1] + h, sp.pos[2] + Math.cos(a) * r);
   // stay on this side of any wall
   const d = new THREE.Vector3(tmp.x - sp.pos[0], h - 1, tmp.z - sp.pos[2]);
@@ -670,17 +688,23 @@ function placeCamera(dt, pad) {
   return null;
 }
 
+const pings = new Map(), PING_MS = 9000;   // id -> last place an unseen car honked
 function hud(subject) {
   const st = match.state, row = myRow(), v = subject?.vehicle;
   const me = cars.get(meId());
   if (!v) return;
-  const blips = [];
+  const blips = [], now = performance.now();
   for (const c of cars.values()) {
     if (c === subject || c.ghost) continue;
     const p = c.vehicle.position;
     const friend = c.team === row?.team || row?.alive === false;
-    const heard = c.vehicle.honk;
-    if (friend || heard) blips.push({ x: p.x, z: p.z, yaw: yawOf(c.vehicle), team: c.team, kind: heard ? 'honk' : 'car' });
+    // the forced honk is on everybody's clock, so it never depends on a message arriving in time
+    const heard = c.vehicle.honk || (match.pulseActive && c.team === 'blue' && st.phase === 'seek');
+    if (friend) { blips.push({ x: p.x, z: p.z, yaw: yawOf(c.vehicle), team: c.team, kind: heard ? 'honk' : 'car' }); continue; }
+    if (heard) pings.set(c.id, { x: p.x, z: p.z, at: now, uid: st.uid });
+    const ping = pings.get(c.id);             // where the horn was heard, not where the car goes afterwards
+    if (ping && (now - ping.at > PING_MS || ping.uid !== st.uid)) pings.delete(c.id);
+    else if (ping) blips.push({ x: ping.x, z: ping.z, yaw: null, team: c.team, kind: 'ping', age: (now - ping.at) / PING_MS });
   }
   const blue = st.roster.filter((r) => r.team === 'blue' && r.alive !== false).length;
   const red = st.roster.filter((r) => r.team === 'red' && r.alive !== false).length;

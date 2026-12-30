@@ -1,7 +1,8 @@
 // Loose and breakable street furniture: rapier bodies, asleep until something hits them, drawn instanced.
 import * as THREE from 'three';
-import { GROUPS } from './config.js?v=myae73s4';
-import { Builder, freeBuf } from './city-gfx.js?v=myae73s4';
+import { GROUPS } from './config.js?v=myamfccv';
+import { Builder, freeBuf } from './city-gfx.js?v=myamfccv';
+import { CLEAR } from './city-fun.js?v=myamfccv';
 
 const V = new THREE.Vector3(), V2 = new THREE.Vector3(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), M = new THREE.Matrix4(), ONE = new THREE.Vector3(1, 1, 1);
 
@@ -10,6 +11,8 @@ function kinds(L) {
   const m = (t, o) => ({ L: L.metal, t, ...o }), w = (t, o) => ({ L: L.wood, t, ...o }), pl = (t, o) => ({ L: L.plaster, t, ...o });
   const wheels = (B, w, z) => { for (const s of [-1, 1]) B.beam([s * w - .03, .1, z], [s * w + .03, .1, z], .2, .2, { L: L.asphalt, t: 0x555555, ends: 1 }); };
   return {
+    pipe: { mass: 240, r: 2.2, h: 1.1, cylx: [.55, 2.2], g(B) { const n = 12, R = .55, q = .42, p = (r, x, t) => [x, .55 + Math.cos(t) * r, Math.sin(t) * r]; for (let i = 0; i < n; i++) { const a = i / n * 6.2832, b = (i + 1) / n * 6.2832, U = [[0, a], [1, a], [1, b], [0, b]], t = 0xc2bcae; B.poly([p(R, 2.2, a), p(R, -2.2, a), p(R, -2.2, b), p(R, 2.2, b)], U, L.plain, { t }); B.poly([p(q, -2.2, a), p(q, 2.2, a), p(q, 2.2, b), p(q, -2.2, b)], U, L.plain, { t: 0x7d786e }); for (const e of [-2.2, 2.2]) { const f = [p(q, e, a), p(q, e, b), p(R, e, b), p(R, e, a)]; B.poly(e < 0 ? f : f.reverse(), U, L.plain, { t: 0xd6d0c2 }); } } } },
+    globe: { mass: 520, r: 1.5, h: 3, ball: 1.45, g(B) { const n = 13, r = 1.45, p = (i, j) => { const a = i / (n * 2) * 6.2832, b = j / n * Math.PI; return [Math.sin(b) * Math.cos(a) * r, r + Math.cos(b) * r, -Math.sin(b) * Math.sin(a) * r]; }; for (let j = 0; j < n; j++) for (let i = 0; i < n * 2; i++) { const q = [p(i, j + 1), p(i + 1, j + 1), p(i + 1, j), p(i, j)], c = j === n - 1 ? [q[0], q[2], q[3]] : j === 0 ? q.slice(0, 3) : q; B.poly(c, c.map((_, k) => [k % 2 * .3, (k >> 1) * .3]), L.plain, { t: j === 6 ? 0xb0905a : 0xb7b2a8 }); } } },
     lamp: { mass: 75, brk: 1, r: .4, h: 6.5, col: [[.16, .45, .16, 0, .45, 0], [.07, 2.9, .07, 0, 3.7, 0]], g(B) { B.cyl(0, 0, 0, .2, .7, 8, m(0x3c4243)); B.cyl(0, .7, 0, .1, 5.6, 8, m(0x3c4243, { r1: .065 })); B.beam([0, 6.2, 0], [0, 6.65, -1.7], .09, .09, m(0x3c4243, { ends: 1 })); B.box(-.2, 6.56, -2.25, .2, 6.72, -1.35, m(0x34393b, { skip: '' })); B.box(-.15, 6.53, -2.15, .15, 6.56, -1.45, { L: L.lamp, t: 0xffc78c, lamp: 1.5, skip: '' }); } },
     signal: { mass: 90, brk: 1, r: .4, h: 4, col: [[.14, 1.9, .14, 0, 1.9, 0]], g(B) { B.cyl(0, 0, 0, .13, .5, 8, m(0x3c4243)); B.cyl(0, .5, 0, .075, 3.3, 8, m(0x3c4243)); B.box(-.18, 2.75, -.34, .18, 3.85, -.08, m(0x2b2f31, { skip: '' })); B.box(-.3, 2.65, -.09, .3, 3.95, -.05, m(0x2b2f31, { skip: '' })); for (const [y, c, l] of [[3.5, 0x8c5a4a, .3], [3.17, 0xffb43c, 1.4], [2.84, 0x5d7a64, .3]]) B.box(-.1, y, -.37, .1, y + .2, -.33, { L: L.lamp, t: c, lamp: l, skip: '' }); } },
     hydrant: { mass: 60, brk: 1, r: .4, h: .9, col: [[.18, .4, .18, 0, .4, 0]], g(B) { const t = 0xb99a4a; B.cyl(0, 0, 0, .2, .08, 10, m(t)); B.cyl(0, .08, 0, .13, .5, 10, m(t)); B.cyl(0, .58, 0, .17, .07, 10, m(t)); B.cyl(0, .65, 0, .13, .16, 10, m(t, { r1: .05 })); B.beam([-.24, .42, 0], [.24, .42, 0], .12, .12, m(0x8f8a7c, { ends: 1 })); B.beam([0, .4, -.22], [0, .4, 0], .15, .15, m(0x8f8a7c, { ends: 1 })); } },
@@ -47,11 +50,14 @@ function placements({ R, B, floorY, avoid, graph, data }) { // the same full lis
   const K = kinds({}), put2 = [], lists = {};
   const add = (kind, x, z, yaw = 0, { y = 0, gap = 1.75, stack } = {}) => {
     const k = K[kind], fy = floorY(x, z, y), r = k.r; if (fy < y - .5) return false; if (!stack && (blocked(x, fy, z, r * .9, k.h) || lane(x, fy, z) < gap + r * .5)) return false;
+    for (const c of CLEAR) if (x + r * .6 > c[0] && x - r * .6 < c[2] && z + r * .6 > c[1] && z - r * .6 < c[3] && fy < 3 && fy > -1) return false;
     for (const a of avoid) if (Math.hypot(a.pos[0] - x, a.pos[2] - z) < 3.2 + r && Math.abs(a.pos[1] - fy) < 3) return false;
     if (!stack) for (const p of put2) if (Math.hypot(p.x - x, p.z - z) < (p.r + r) * .95 && Math.abs(p.y - fy) < 1.5) return false;
     const o = { kind, x, y: fy + (stack || 0), z, yaw, r }; put2.push(o); (lists[kind] ||= []).push(o); return true;
   };
   const PI = Math.PI, xr = (v, m) => [-140, -70, 0, 70, 140, 196].some(c => Math.abs(v - c) < m), near = (kind, x, z, n, sp, o = {}) => { for (let i = 0, t = 0; i < n && t < 24; t++) if (add(kind, x + (R() - .5) * sp, z + (R() - .5) * sp, R() * 6.28, o)) i++; };
+  // things to knock loose: pipes stacked above the storm channel, the stone globe on Exchange Plaza
+  const first = []; { const y = floorY(-121.5, 81.7, 0); [[80.6, 0], [81.72, 0], [82.84, 0], [81.16, .975], [82.28, .975], [81.72, 1.95]].forEach(([z, h]) => first.push({ kind: 'pipe', x: -121.5, y: y + h, z, yaw: 0, r: 2.4 })); first.push({ kind: 'globe', x: 24.5, y: floorY(24.5, -20, 0), z: -20, yaw: 0, r: 1.6 }); put2.push(...first); }
   // street lamps and signals on the kerb
   for (const x of [-140, -70, 70, 140]) for (let z = -122, i = 0; z < 130; z += 28, i++) { const s = i % 2 ? 1 : -1; while (xr(z, 10)) z += 4; if (!add('lamp', x + s * 7.1, z, s > 0 ? PI / 2 : -PI / 2, { gap: 1.4 }) && !xr(z + 5, 10)) add('lamp', x + s * 7.1, z + 5, s > 0 ? PI / 2 : -PI / 2, { gap: 1.4 }); }
   for (const z of [-140, -70, 0, 70, 140]) for (let x = -120, i = 0; x < 130; x += 30, i++) { const s = i % 2 ? 1 : -1, d = z === 0 ? 7.9 : 7.1; if (!xr(x, 15) && !xr(x + 5, 13)) add('lamp', x, z + s * d, s > 0 ? 0 : PI, { gap: 1.4 }) || add('lamp', x + 5, z + s * d, s > 0 ? 0 : PI, { gap: 1.4 }); }
@@ -86,8 +92,8 @@ function placements({ R, B, floorY, avoid, graph, data }) { // the same full lis
   for (const [x, z, y] of [[-184, -48, PI / 2], [-184, -45.6, PI / 2], [-30, -182.8, 0], [-27.6, -182.8, 0], [-25.2, -182.8, 0], [116.5, 92.5, PI / 2], [-133.2 + 23, 142, 0]]) add('fence', x, z, y, { gap: 1.2 });
   for (const [x, z, y] of data.shelters) for (const o of [-1.5, 0, 1.5]) { const c = Math.cos(y), s = Math.sin(y); const p = { kind: 'pane', x: x + o * c + .62 * s, z: z - o * s + .62 * c, y: .12, yaw: y, r: .9 }; put2.push(p); (lists.pane ||= []).push(p); }
   // interleave kinds so any prefix is a balanced selection
-  const out = [], q = Object.keys(lists).map(k => ({ l: lists[k], i: 0 })), tot = put2.length; for (let n = 0; n < tot; n++) { let b = null, bv = 9; for (const e of q) { const v = (e.i + .5) / e.l.length; if (e.i < e.l.length && v < bv) { bv = v; b = e; } } out.push(b.l[b.i++]); }
-  return out;
+  const out = [], q = Object.keys(lists).map(k => ({ l: lists[k], i: 0 })), tot = put2.length - first.length; for (let n = 0; n < tot; n++) { let b = null, bv = 9; for (const e of q) { const v = (e.i + .5) / e.l.length; if (e.i < e.l.length && v < bv) { bv = v; b = e; } } out.push(b.l[b.i++]); }
+  return [...first, ...out];
 }
 
 export class Props {
@@ -106,8 +112,8 @@ export class Props {
   make(it) {
     const { RAPIER, physics } = this, { k, home: h } = it, D = RAPIER.RigidBodyDesc, d = k.brk ? D.fixed() : D.dynamic().setSleeping(true).setLinearDamping(.25).setAngularDamping(.5);
     d.setTranslation(h.x, h.y + .005, h.z).setRotation({ x: 0, y: Math.sin(h.yaw / 2), z: 0, w: Math.cos(h.yaw / 2) }); if (k.mass < 30) d.setCcdEnabled(false);
-    it.body = physics.createRigidBody(d); const cs = k.cyl ? [RAPIER.ColliderDesc.cylinder(k.cyl[1], k.cyl[0]).setTranslation(0, k.cyl[1], 0)] : k.col.map(c => RAPIER.ColliderDesc.cuboid(c[0], c[1], c[2]).setTranslation(c[3], c[4], c[5]));
-    const vol = k.cyl ? 1 : k.col.reduce((s, c) => s + c[0] * c[1] * c[2], 0); cs.forEach((c, i) => physics.createCollider(c.setMass(k.cyl ? k.mass : k.mass * k.col[i][0] * k.col[i][1] * k.col[i][2] / vol).setFriction(.6).setRestitution(.15).setCollisionGroups(GROUPS.prop), it.body));
+    it.body = physics.createRigidBody(d); const cs = k.ball ? [RAPIER.ColliderDesc.ball(k.ball).setTranslation(0, k.ball, 0)] : k.cylx ? [RAPIER.ColliderDesc.cylinder(k.cylx[1], k.cylx[0]).setTranslation(0, k.cylx[0], 0).setRotation({ x: 0, y: 0, z: Math.SQRT1_2, w: Math.SQRT1_2 })] : k.cyl ? [RAPIER.ColliderDesc.cylinder(k.cyl[1], k.cyl[0]).setTranslation(0, k.cyl[1], 0)] : k.col.map(c => RAPIER.ColliderDesc.cuboid(c[0], c[1], c[2]).setTranslation(c[3], c[4], c[5]));
+    const vol = !k.col ? 1 : k.col.reduce((s, c) => s + c[0] * c[1] * c[2], 0); cs.forEach((c, i) => physics.createCollider(c.setMass(!k.col ? k.mass : k.mass * k.col[i][0] * k.col[i][1] * k.col[i][2] / vol).setFriction(.6).setRestitution(.15).setCollisionGroups(GROUPS.prop), it.body));
     this.read(it); it.p0.copy(it.p1); it.q0.copy(it.q1); it.dirty = 2;
   }
   read(it) { const t = it.body.translation(), r = it.body.rotation(); it.p1.set(t.x, t.y, t.z); it.q1.set(r.x, r.y, r.z, r.w); }

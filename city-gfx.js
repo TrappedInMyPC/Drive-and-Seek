@@ -1,7 +1,7 @@
 // Geometry builder (visuals + colliders from the same calls), the shared city material, sky and baked top-down light map.
 import * as THREE from 'three';
-import { GROUPS } from './config.js?v=myae73s4';
-import { L, TILE, ROUGH, LAYERS } from './city-tex.js?v=myae73s4';
+import { GROUPS } from './config.js?v=myamfccv';
+import { L, TILE, ROUGH, LAYERS } from './city-tex.js?v=myamfccv';
 
 const CELL = 64;
 const lin = v => { v /= 255; return Math.round(255 * (v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)); };
@@ -124,7 +124,7 @@ export class Builder {
     const e0 = o.e0 ?? 4, e1 = o.e1 ?? 4, m = (y1 - y0) / (len - e0 / 2 - e1 / 2), [dx, dz] = dir, rx = -dz, rz = dx;
     const Y = s => s < e0 ? y0 + m * s * s / (2 * e0) : s > len - e1 ? y1 - m * (len - s) ** 2 / (2 * e1) : y0 + m * (s - e0 / 2);
     const st = [0]; const n0 = Math.max(1, Math.ceil(e0 / 1.1)), n1 = Math.max(1, Math.ceil(e1 / 1.1)); if (e0) for (let i = 1; i <= n0; i++) st.push(e0 * i / n0);
-    const mid = len - e0 - e1, nm = Math.max(1, Math.round(mid / 12)); for (let i = 1; i <= nm; i++) st.push(e0 + mid * i / nm); if (e1) for (let i = 1; i <= n1; i++) st.push(len - e1 + e1 * i / n1);
+    const mid = len - e0 - e1, nm = Math.max(1, Math.round(mid / (o.seg || 12))); for (let i = 1; i <= nm; i++) st.push(e0 + mid * i / nm); if (e1) for (let i = 1; i <= n1; i++) st.push(len - e1 + e1 * i / n1);
     const P = (s, l, dy = 0) => [x + dx * s + rx * l, Y(s) + dy, z + dz * s + rz * l], h = w / 2, th = o.th || .6;
     for (let i = 0; i + 1 < st.length; i++) {
       const a = st[i], b = st[i + 1], solid = o.base !== undefined && Math.min(Y(a), Y(b)) < (o.openAbove ?? 1e9);
@@ -200,7 +200,7 @@ export class Builder {
     const B = this.buf((x0 + x1) / 2, (z0 + z1) / 2); B.room((nx + 1) * (nz + 1), nx * nz * 6); const b = B.n;
     for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
       const x = x0 + (x1 - x0) * i / nx, z = z0 + (z1 - z0) * j / nz, y = H(x, z), e = .3, gx = (H(x + e, z) - H(x - e, z)) / (2 * e), gz = (H(x, z + e) - H(x, z - e)) / (2 * e), n = Math.hypot(gx, 1, gz);
-      V.push(x, y, z); B.vert(x, y, z, x / T[0], -z / T[1], -gx / n, 1 / n, -gz / n, t, o.layAt ? o.layAt(x, z) : lay, 0, 255, 0);
+      V.push(x, y, z); B.vert(x, y, z, x / T[0], -z / T[1], -gx / n, 1 / n, -gz / n, o.tintAt ? t.map((v, i) => v * o.tintAt(x, z)[i]) : t, o.layAt ? o.layAt(x, z) : lay, 0, 255, 0);
     }
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
       const cx = x0 + (x1 - x0) * (i + .5) / nx, cz = z0 + (z1 - z0) * (j + .5) / nz; if (o.skip && o.skip(cx, cz)) continue;
