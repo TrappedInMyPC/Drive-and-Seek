@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Drive and Seek</title>
+<meta name="description" content="Drive and Seek is a 3D multiplayer driving game of car hide-and-seek in a physical city at dusk. Blue cars hide in alleys, tunnels and garages while red cars hunt them, dodging buses, a wrecking ball and a drawbridge. A second map is a banked speedway where caught cars explode. With boost, drifting, big jumps, air tilt, visible car damage and repairs. Players make public or private lobbies, join friends with a code, or play solo against bots, on a phone, keyboard or gamepad. Also known as a car hide-and-seek, prop city chase or car tag game.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#141d27">
+<link rel="stylesheet" href="./style.css">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Overpass:wght@500;700;800&display=swap">
+<script type="importmap">
+{ "imports": {
+  "three": "./lib/three/build/three.module.js",
+  "three/addons/": "./lib/three/addons/",
+  "rapier": "./lib/rapier.mjs"
+} }
+</script>
+</head>
+<body>
+<canvas id="view" aria-label="Game view"></canvas>
+<div id="lens" aria-hidden="true"></div>
+<div id="ui"></div>
+
+<div id="boot">
+  <svg class="logo" viewBox="0 0 420 330" role="img" aria-label="Drive &amp; Seek">
+    <mask id="worn-boot" maskUnits="userSpaceOnUse" x="0" y="0" width="420" height="330">
+      <rect width="420" height="330" fill="#fff"/>
+      <g fill="none" stroke="#000"><path d="M-20 338C120 300 250 232 440 90" stroke-width="15" stroke-dasharray="5 2.5"/><path d="M52 362C190 316 310 252 470 132" stroke-width="15" stroke-dasharray="5 2.5"/></g>
+    </mask>
+    <g mask="url(#worn-boot)"><text x="0" y="146" textLength="396" lengthAdjust="spacingAndGlyphs">Drive &amp;</text><text x="0" y="306" textLength="330" lengthAdjust="spacingAndGlyphs">Seek</text></g>
+  </svg>
+  <div id="boot-foot">
+    <p id="boot-label" role="status">Loading the game</p>
+    <button id="boot-retry" type="button" hidden>Reload</button>
+    <div id="boot-road" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i><b></b></div>
+  </div>
+</div>
+
+<script>
+// Real download progress before any library runs: each module is preloaded and counted by its rough size in KB.
+// ui.js takes over the same bar once the game starts (window.__boot).
+{
+  const cdn = 'https://cdn.jsdelivr.net/npm/';
+  const files = [
+    ['./lib/rapier.mjs', 1000], ['./lib/three/build/three.core.js', 350],
+    ['./lib/three/build/three.module.js', 160],
+    ...['p2p-room', 'audio', 'bots', 'city', 'city-break', 'city-east', 'city-gfx', 'city-hazards', 'city-kit', 'city-layout', 'city-props', 'city-tex', 'config', 'fx', 
+      'input', 'lens', 'match', 'net', 'peds', 'track', 'track-geom', 'track-gfx', 'track-hazards', 'track-layout', 'track-props', 'ui', 'vehicle', 
+      'vehicle-body', 'vehicle-drivers', 'vehicle-faces', 'vehicle-materials', 'vehicle-mesh', 'vehicle-styles', 'vehicle-wheels'].map(n => ['./' + n + '.js', 30]),
+  ];
+  const total = files.reduce((s, f) => s + f[1], 0);
+  const label = document.getElementById('boot-label'), road = document.getElementById('boot-road');
+  const boot = window.__boot = {
+    done: 0, shown: 0, failed: false, share: 0.4, // the downloads fill the first 40% of the bar
+    set(p) { // never moves backwards
+      p = Math.max(boot.shown, Math.min(1, p || 0)); boot.shown = p;
+      road.style.setProperty('--p', p); road.setAttribute('aria-valuenow', Math.round(p * 100));
+    },
+    fail(text) {
+      if (boot.failed) return; boot.failed = true;
+      label.textContent = text || 'The game didn’t load. Check your connection, then reload.';
+      const b = document.getElementById('boot-retry'); b.hidden = false; b.onclick = () => location.reload();
+    },
+  };
+  for (const [href, kb] of files) {
+    const l = document.createElement('link');
+    l.rel = 'modulepreload'; l.href = href; l.crossOrigin = 'anonymous';
+    l.onload = () => { boot.done += kb; boot.set(boot.share * boot.done / total); };
+    document.head.append(l);
+  }
+}
+</script>
+<script type="module" src="./main.js" onerror="__boot.fail()"></script>
+</body>
+</html>

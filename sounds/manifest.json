@@ -1,0 +1,536 @@
+{
+ "styles": [
+  {
+   "name": "Coupe",
+   "idleRpm": 850,
+   "redline": 8500,
+   "horn": "small",
+   "layers": [
+    {
+     "file": "r2_idle.mp3",
+     "rpm": 877
+    },
+    {
+     "file": "r2_rev.mp3",
+     "rpm": 4986
+    }
+   ]
+  },
+  {
+   "name": "Hatch",
+   "idleRpm": 850,
+   "redline": 7600,
+   "horn": "small",
+   "layers": [
+    {
+     "file": "i4s_idle.mp3",
+     "rpm": 877
+    },
+    {
+     "file": "i4_rev.mp3",
+     "rpm": 2274
+    },
+    {
+     "file": "i4hi_hi.mp3",
+     "rpm": 7317
+    }
+   ]
+  },
+  {
+   "name": "Pickup",
+   "idleRpm": 620,
+   "redline": 3900,
+   "horn": "big",
+   "layers": [
+    {
+     "file": "d8_idle.mp3",
+     "rpm": 602
+    },
+    {
+     "file": "d8_rev.mp3",
+     "rpm": 1727
+    }
+   ]
+  },
+  {
+   "name": "Muscle",
+   "idleRpm": 850,
+   "redline": 6400,
+   "horn": "big",
+   "layers": [
+    {
+     "file": "v8xcam_idle.mp3",
+     "rpm": 1036
+    },
+    {
+     "file": "v8xbb_rev.mp3",
+     "rpm": 2265
+    },
+    {
+     "file": "v8xsc_hi.mp3",
+     "rpm": 6478
+    }
+   ]
+  },
+  {
+   "name": "Supercar",
+   "idleRpm": 1050,
+   "redline": 8600,
+   "horn": "small",
+   "layers": [
+    {
+     "file": "v10a_idle.mp3",
+     "rpm": 1602
+    },
+    {
+     "file": "v10a_rev.mp3",
+     "rpm": 3735
+    }
+   ]
+  },
+  {
+   "name": "Roadster",
+   "idleRpm": 1000,
+   "redline": 8500,
+   "horn": "small",
+   "layers": [
+    {
+     "file": "v8f_idle.mp3",
+     "rpm": 1087
+    },
+    {
+     "file": "v8f_rev.mp3",
+     "rpm": 1657
+    },
+    {
+     "file": "v8f_hi.mp3",
+     "rpm": 4342
+    }
+   ]
+  },
+  {
+   "name": "Bubble",
+   "idleRpm": 850,
+   "redline": 4800,
+   "horn": "small",
+   "layers": [
+    {
+     "file": "f4old_idle.mp3",
+     "rpm": 918
+    },
+    {
+     "file": "f4vw_idle.mp3",
+     "rpm": 1179
+    }
+   ]
+  },
+  {
+   "name": "Rally",
+   "idleRpm": 800,
+   "redline": 7200,
+   "horn": "small",
+   "layers": [
+    {
+     "file": "f4t_idle.mp3",
+     "rpm": 722
+    },
+    {
+     "file": "f4_rev.mp3",
+     "rpm": 5472
+    }
+   ]
+  },
+  {
+   "name": "Tuner",
+   "idleRpm": 800,
+   "redline": 7200,
+   "horn": "small",
+   "layers": [
+    {
+     "file": "i6_idle.mp3",
+     "rpm": 757
+    },
+    {
+     "file": "i6t_rev.mp3",
+     "rpm": 3530
+    }
+   ]
+  },
+  {
+   "name": "Micro",
+   "idleRpm": 850,
+   "redline": 6000,
+   "horn": "small",
+   "layers": [
+    {
+     "file": "i3b_idle.mp3",
+     "rpm": 824
+    },
+    {
+     "file": "i3_idle.mp3",
+     "rpm": 880
+    }
+   ]
+  },
+  {
+   "name": "Van",
+   "idleRpm": 680,
+   "redline": 4300,
+   "horn": "big",
+   "layers": [
+    {
+     "file": "d4b_idle.mp3",
+     "rpm": 649
+    },
+    {
+     "file": "d4s_rev.mp3",
+     "rpm": 2191
+    }
+   ]
+  },
+  {
+   "name": "Offroader",
+   "idleRpm": 750,
+   "redline": 5000,
+   "horn": "big",
+   "layers": [
+    {
+     "file": "i6big_idle.mp3",
+     "rpm": 1419
+    }
+   ]
+  }
+ ],
+ "shared": {
+  "skid": "skid.mp3",
+  "crash_heavy": "crash_heavy.mp3",
+  "crash_light_1": "crash_light_1.mp3",
+  "crash_light_2": "crash_light_2.mp3",
+  "crash_glass": "crash_glass.mp3",
+  "scrape": "scrape.mp3",
+  "horn_big": "horn_big.mp3",
+  "horn_start": "horn_start.mp3",
+  "horn_hold": "horn_hold.mp3",
+  "honk_2": "honk_2.mp3",
+  "honk_3": "honk_3.mp3",
+  "road": "road.mp3",
+  "explosion_1": "explosion_1.mp3",
+  "explosion_2": "explosion_2.mp3",
+  "smash_brick_1": "smash_brick_1.mp3",
+  "smash_brick_2": "smash_brick_2.mp3",
+  "smash_wood": "smash_wood.mp3",
+  "collapse": "collapse.mp3",
+  "collapse_house": "collapse_house.mp3",
+  "rubble": "rubble.mp3",
+  "glass_break_1": "glass_break_1.mp3",
+  "glass_break_2": "glass_break_2.mp3"
+ },
+ "credits": [
+  {
+   "title": "Mazda RX-7 twin-rotor start and revs",
+   "by": "Taz Ringer (YouTube)",
+   "licence": "CC BY 3.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Mazda_RX-7_-_engine_and_exhaust_sound_(YouTube_4z0y1H2REvE).opus"
+  },
+  {
+   "title": "Mazda RX-8 rotary at full throttle",
+   "by": "cz125cz125 (YouTube)",
+   "licence": "CC BY 3.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Mazda_RX-8_-_engine_and_exhaust_sound_(YouTube_u-Lc2Nt3OR8).opus"
+  },
+  {
+   "title": "Chevrolet Lacetti 1.4 start and idle (I4)",
+   "by": "AlexanderChe",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/people/AlexanderChe/sounds/362942/"
+  },
+  {
+   "title": "Peugeot 308 acceleration/idle close to the exhaust (I4)",
+   "by": "Nox_Sound",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/people/Nox_Sound/sounds/522221/"
+  },
+  {
+   "title": "2002 Honda F20C (S2000) engine-bay recording (I4)",
+   "by": "Tyler Riddle",
+   "licence": "CC BY 3.0",
+   "url": "https://commons.wikimedia.org/wiki/File:2002-Honda-F20C.ogg"
+  },
+  {
+   "title": "Ford F350 modified turbo diesel start, idle, revs",
+   "by": "DAVESTALKER",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/people/DAVESTALKER/sounds/443319/"
+  },
+  {
+   "title": "'55 Chevy hot rod V8 idle",
+   "by": "tubbers",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/people/tubbers/sounds/570800/"
+  },
+  {
+   "title": "Ford 460 big-block V8 rev",
+   "by": "Henaway",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/people/Henaway/sounds/127980/"
+  },
+  {
+   "title": "Holden V8 supercharged (951 hp) dyno run-up",
+   "by": "Ears68",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/people/Ears68/sounds/177184/"
+  },
+  {
+   "title": "Lamborghini Huracán EVO start-up and idle (V10)",
+   "by": "JaimeLopes",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/people/JaimeLopes/sounds/564373/"
+  },
+  {
+   "title": "Ferrari 360 Spider engine (flat-plane V8)",
+   "by": "PritzProductions",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/people/PritzProductions/sounds/241083/"
+  },
+  {
+   "title": "Volkswagen Beetle engine (air-cooled flat-4)",
+   "by": "Work With Sounds / Technical Museum of Slovenia",
+   "licence": "CC BY 4.0",
+   "url": "https://commons.wikimedia.org/wiki/File:WWS_VolkswagenBeetle8211engine.ogg"
+  },
+  {
+   "title": "Porsche 912 engine after restoration (flat-4)",
+   "by": "vukongs",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/people/vukongs/sounds/808983/"
+  },
+  {
+   "title": "2003 Subaru Impreza WRX exhaust sounds (flat-4 turbo)",
+   "by": "ulose2piranha",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/people/ulose2piranha/sounds/273334/"
+  },
+  {
+   "title": "Scion FR-S on a DynoJet (flat-4)",
+   "by": "dezoris",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/people/dezoris/sounds/183654/"
+  },
+  {
+   "title": "BMW 320 (1988) engine (I6)",
+   "by": "ninebilly",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/people/ninebilly/sounds/173005/"
+  },
+  {
+   "title": "Toyota Supra on a chassis dyno with turbo (I6)",
+   "by": "editboy23",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/people/editboy23/sounds/496171/"
+  },
+  {
+   "title": "Nissan March HR12DE (I3)",
+   "by": "Oq10pass",
+   "licence": "CC0",
+   "url": "https://commons.wikimedia.org/wiki/File:HR12DE-March-K13.oga"
+  },
+  {
+   "title": "Volkswagen 3-cylinder engine start and idle",
+   "by": "rodrigocswm",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/people/rodrigocswm/sounds/584878/"
+  },
+  {
+   "title": "Isuzu 4HK1 5.2 L turbo diesel",
+   "by": "ithoanglong26",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/people/ithoanglong26/sounds/546740/"
+  },
+  {
+   "title": "VW New Beetle TDI diesel",
+   "by": "Evilmikie",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/people/Evilmikie/sounds/448217/"
+  },
+  {
+   "title": "Straight-piped Jeep inline six after start-up",
+   "by": "dudebrobrodude",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/people/dudebrobrodude/sounds/466715/"
+  },
+  {
+   "title": "S37-35 Car skids on its belly on cement; foley.wav",
+   "by": "craigsmith",
+   "licence": "CC0",
+   "url": "https://freesound.org/people/craigsmith/sounds/675481/"
+  },
+  {
+   "title": "Car Crash (with Glass)",
+   "by": "magnuswaker",
+   "licence": "CC0",
+   "url": "https://freesound.org/people/magnuswaker/sounds/592388/"
+  },
+  {
+   "title": "Car Crash",
+   "by": "squareal",
+   "licence": "CC0",
+   "url": "https://freesound.org/people/squareal/sounds/237375/"
+  },
+  {
+   "title": "Hood Impact",
+   "by": "LPA134",
+   "licence": "CC0",
+   "url": "https://freesound.org/people/LPA134/sounds/329516/"
+  },
+  {
+   "title": "Metal Hit 2",
+   "by": "dslrguide",
+   "licence": "CC0",
+   "url": "https://freesound.org/people/dslrguide/sounds/321482/"
+  },
+  {
+   "title": "1964 Chrysler Horn Honk (Short)",
+   "by": "lonemonk",
+   "licence": "CC BY 4.0",
+   "url": "https://freesound.org/people/lonemonk/sounds/217138/"
+  },
+  {
+   "title": "CarHorn_Takes",
+   "by": "BaggoNotes",
+   "licence": "CC0",
+   "url": "https://freesound.org/people/BaggoNotes/sounds/719428/"
+  },
+  {
+   "title": "Car Horn Honk 01- Single, Distant - EXT Day Brooklyn Street corner ambience.wav",
+   "by": "Brett+Butter",
+   "licence": "CC0",
+   "url": "https://freesound.org/people/Brett+Butter/sounds/553150/"
+  },
+  {
+   "title": "Car Horn Honk 02 - Single, Distant - EXT Day Brooklyn Street corner ambience.wav",
+   "by": "Brett+Butter",
+   "licence": "CC0",
+   "url": "https://freesound.org/people/Brett+Butter/sounds/553149/"
+  },
+  {
+   "title": "Car rolling on asphalt .wav",
+   "by": "orlandorizo",
+   "licence": "CC0",
+   "url": "https://freesound.org/people/orlandorizo/sounds/591079/"
+  },
+  {
+   "title": "Chrysler LHS tire squeal 04 (04-25-2009).wav",
+   "by": "audible-edge",
+   "licence": "CC0",
+   "url": "https://freesound.org/people/audible-edge/sounds/71739/"
+  },
+  {
+   "title": "Explosion with debris - authentic. 4kg TNT",
+   "by": "sidohzen",
+   "licence": "CC0",
+   "url": "https://freesound.org/people/sidohzen/sounds/165808/"
+  },
+  {
+   "title": "Blast.wav",
+   "by": "Benboncan",
+   "licence": "CC BY 4.0",
+   "url": "https://freesound.org/people/Benboncan/sounds/73005/"
+  },
+  {
+   "title": "USAT BOMB.wav",
+   "by": "sandyrb",
+   "licence": "CC BY 4.0",
+   "url": "https://freesound.org/people/sandyrb/sounds/35643/"
+  },
+  {
+   "title": "Bricks Falling 2.wav",
+   "by": "Benboncan",
+   "licence": "CC BY 4.0",
+   "url": "https://freesound.org/people/Benboncan/sounds/77086/"
+  },
+  {
+   "title": "Brick-Drop-Concrete-01.wav",
+   "by": "DWOBoyle",
+   "licence": "CC BY 4.0",
+   "url": "https://freesound.org/people/DWOBoyle/sounds/145694/"
+  },
+  {
+   "title": "Brick-Drop-Concrete-03.wav",
+   "by": "DWOBoyle",
+   "licence": "CC BY 4.0",
+   "url": "https://freesound.org/people/DWOBoyle/sounds/145698/"
+  },
+  {
+   "title": "Brick-Drop-Concrete-02.wav",
+   "by": "DWOBoyle",
+   "licence": "CC BY 4.0",
+   "url": "https://freesound.org/people/DWOBoyle/sounds/145693/"
+  },
+  {
+   "title": "Brick-Drop-Concrete-06.wav",
+   "by": "DWOBoyle",
+   "licence": "CC BY 4.0",
+   "url": "https://freesound.org/people/DWOBoyle/sounds/145695/"
+  },
+  {
+   "title": "R29-04-Crashing Collapse of Wood Building.wav",
+   "by": "craigsmith",
+   "licence": "CC0",
+   "url": "https://freesound.org/people/craigsmith/sounds/487142/"
+  },
+  {
+   "title": "Wood panel board cracking snapping",
+   "by": "LampEight",
+   "licence": "CC0",
+   "url": "https://freesound.org/people/LampEight/sounds/400638/"
+  },
+  {
+   "title": "Sortuminen, talo sortuu / Big crash, a house tumbling down, collapse, mix",
+   "by": "YleArkisto",
+   "licence": "CC BY 4.0",
+   "url": "https://freesound.org/people/YleArkisto/sounds/342891/"
+  },
+  {
+   "title": "S10-19 Falling wooden beam; big interior crash; house collapses; long.wav",
+   "by": "craigsmith",
+   "licence": "CC0",
+   "url": "https://freesound.org/people/craigsmith/sounds/675967/"
+  },
+  {
+   "title": "Bricks, stones, tumble, rockslide",
+   "by": "nebulousflynn",
+   "licence": "CC BY 4.0",
+   "url": "https://freesound.org/people/nebulousflynn/sounds/234360/"
+  },
+  {
+   "title": "window breaking",
+   "by": "RangoAnimations",
+   "licence": "CC0",
+   "url": "https://freesound.org/people/RangoAnimations/sounds/613879/"
+  },
+  {
+   "title": "Glass Break",
+   "by": "unfa",
+   "licence": "CC0",
+   "url": "https://freesound.org/people/unfa/sounds/221528/"
+  },
+  {
+   "title": "Glass Shatter 1",
+   "by": "lurpsis",
+   "licence": "CC0",
+   "url": "https://freesound.org/people/lurpsis/sounds/444134/"
+  },
+  {
+   "title": "window break with axe glass shatter in trailer.wav",
+   "by": "kyles",
+   "licence": "CC0",
+   "url": "https://freesound.org/people/kyles/sounds/452667/"
+  },
+  {
+   "title": "window break glass shatter ext perspective trailer.wav",
+   "by": "kyles",
+   "licence": "CC0",
+   "url": "https://freesound.org/people/kyles/sounds/452666/"
+  }
+ ]
+}
