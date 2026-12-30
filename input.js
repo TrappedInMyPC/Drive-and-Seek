@@ -4,6 +4,7 @@
 //   throttle, steer, pitch, roll   -1..1   (pitch + = front tilt, roll + = roll right; both 0 on the ground)
 //   drift, boost, honk             held booleans
 //   repair, recover, camera, lights, pause   true for the one poll after a press
+//   back                           held: glance behind
 //   lookX, lookY                   -1..1 held offset (+x = look right, +y = look up); eases to 0 on release
 //
 // Any element inside uiRoot with data-act="repair|recover|camera|lights|pause|honk" also works as a button.
@@ -15,7 +16,7 @@ const KEYS = {
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
   ShiftLeft: 'boost', ShiftRight: 'boost', Space: 'drift',
   KeyQ: 'rollL', KeyE: 'rollR', KeyH: 'honk',
-  KeyF: 'repair', KeyR: 'recover', KeyC: 'camera', KeyL: 'lights', Escape: 'pause',
+  KeyF: 'repair', KeyR: 'recover', KeyC: 'camera', KeyB: 'back', KeyL: 'lights', Escape: 'pause',
 };
 const EDGE = new Set(['repair', 'recover', 'camera', 'lights', 'pause']);
 const AIR_DELAY = 0.16;   // s off the ground before controls turn into tilt, so kerbs don't flip the car
@@ -66,7 +67,7 @@ export class Input {
     this.padPrev = {}; this.last = 0;
     this.out = {
       throttle: 0, steer: 0, drift: false, boost: false, pitch: 0, roll: 0, repair: false, recover: false,
-      honk: false, lookX: 0, lookY: 0, camera: false, lights: false, pause: false,
+      honk: false, back: false, lookX: 0, lookY: 0, camera: false, lights: false, pause: false,
     };
     this.ac = new AbortController();
     this._buildTouch();
@@ -108,7 +109,7 @@ export class Input {
     const tilt = air ? clamp((this.airFor - AIR_DELAY) / AIR_RAMP, 0.15, 1) : 0;
     if (air !== this.airOn) { this.airOn = air; this.layer.classList.toggle('tilting', air); this.stickLabel.textContent = air ? 'Tilt' : 'Steer'; }
 
-    let throttle = 0, steer = 0, pitch = 0, roll = 0, drift = false, boost = false, honk = false, gx = 0, gy = 0;
+    let throttle = 0, steer = 0, pitch = 0, roll = 0, drift = false, boost = false, honk = false, back = false, gx = 0, gy = 0;
     if (on) {
       const k = this.keys, p = this.held;
       const y = (k.has('up') ? 1 : 0) - (k.has('down') ? 1 : 0);
@@ -119,6 +120,7 @@ export class Input {
       boost = k.has('boost') || p.has('boost');
       honk = k.has('honk') || p.has('honk') || [...this.acts.values()].includes('honk');
 
+      back = k.has('back');
       const side = (p.has('right') ? 1 : 0) - (p.has('left') ? 1 : 0);
       if (air) { roll += side; pitch += (p.has('front') ? 1 : 0) - (p.has('back') ? 1 : 0); } else steer += side;
       for (const t of this.touches.values()) {
@@ -132,7 +134,7 @@ export class Input {
         const lx = ax(0), ly = ax(1);
         steer += lx; pitch += -ly; throttle += bt(7) - bt(6);
         roll += bt(5) - bt(4);
-        boost ||= bt(0) > 0.5; drift ||= bt(2) > 0.5; honk ||= bt(10) > 0.5 || bt(13) > 0.5;
+        boost ||= bt(0) > 0.5; drift ||= bt(2) > 0.5; honk ||= bt(10) > 0.5; back ||= bt(13) > 0.5;
         this._padEdge(g, 3, 'repair'); this._padEdge(g, 1, 'recover'); this._padEdge(g, 11, 'camera');
         this._padEdge(g, 12, 'lights'); this._padEdge(g, 9, 'pause');
         gx = ax(2); gy = -ax(3);
@@ -143,7 +145,7 @@ export class Input {
     o.pitch = clamp(pitch, -1, 1) * tilt * (this.options.invertPitch ? -1 : 1) || 0;
     o.roll = clamp(roll, -1, 1) * tilt || 0;
     o.lean = air ? 0 : clamp(roll, -1, 1) || 0;   // leaning on the wheels, for launching off barriers and kerbs
-    o.drift = drift; o.boost = boost; o.honk = honk;
+    o.drift = drift; o.boost = boost; o.honk = honk; o.back = back;
 
     const l = this.look, ease = 1 - Math.exp(-(l.active || gx || gy ? 22 : 6) * dt);
     l.x += ((l.active ? l.tx : gx) - l.x) * ease; l.y += ((l.active ? l.ty : gy) - l.y) * ease;

@@ -5,33 +5,34 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { H, GRAVITY, GROUPS, DRIVERS, clamp } from './config.js?v=myaafm5p';
-import { buildCity } from './city.js?v=myaafm5p';
-import { buildTrack } from './track.js?v=myaafm5p';
-import { Vehicle, STYLES } from './vehicle.js?v=myaafm5p';
-import { teach } from './p2p-room.js?v=myaafm5p';
-import { Net, defaultsFor } from './net.js?v=myaafm5p';
-import { Match } from './match.js?v=myaafm5p';
-import { UI } from './ui.js?v=myaafm5p';
-import { Input } from './input.js?v=myaafm5p';
-import { Audio2 } from './audio.js?v=myaafm5p';
-import { BotDriver } from './bots.js?v=myaafm5p';
-import { FX, ChaseCam } from './fx.js?v=myaafm5p';
-import { Pedestrians } from './peds.js?v=myaafm5p';
-import { LensSplat } from './lens.js?v=myaafm5p';
+import { H, GRAVITY, GROUPS, DRIVERS, clamp } from './config.js?v=myae73s4';
+import { buildCity } from './city.js?v=myae73s4';
+import { buildTrack } from './track.js?v=myae73s4';
+import { Vehicle, STYLES } from './vehicle.js?v=myae73s4';
+import { teach } from './p2p-room.js?v=myae73s4';
+import { Net, defaultsFor } from './net.js?v=myae73s4';
+import { Match } from './match.js?v=myae73s4';
+import { UI } from './ui.js?v=myae73s4';
+import { Input } from './input.js?v=myae73s4';
+import { Audio2 } from './audio.js?v=myae73s4';
+import { BotDriver } from './bots.js?v=myae73s4';
+import { FX, ChaseCam } from './fx.js?v=myae73s4';
+import { Pedestrians } from './peds.js?v=myae73s4';
+import { LensSplat } from './lens.js?v=myae73s4';
 
 const CITY_SEED = 7;
 const MAPS = {
   city: { name: 'City', build: buildCity, blurb: 'Alleys, tunnels, traffic and walls you can smash through. Hide, then outrun them.' },
   speedway: { name: 'Speedway', build: buildTrack, blurb: 'No hiding, just outrun them. One touch or too much damage and you explode. No repairs.' },
 };
+const CAMERA_NAMES = { chase: 'Close behind', far: 'Far behind', cockpit: 'Driver’s seat', hood: 'Bonnet', bumper: 'Bumper' };
 const UNSTICK_WAIT = 8000, BOOM_MS = 1700;
 const SEND_MS = 1000 / 14;
 const isTouch = matchMedia('(pointer: coarse)').matches;
 
 // ---------- saved preferences ----------
 const prefs = {
-  quality: isTouch ? 'low' : 'high', volume: 0.8, invertPitch: false, touchSteer: 'stick', camera: 'chase', style: 0, driver: 0, gore: 'red', lookSpeed: 1, invertLook: false,
+  quality: isTouch ? 'low' : 'high', volume: 0.8, invertPitch: false, touchSteer: 'stick', camera: 'chase', style: 0, driver: 0, gore: 'red', lookSpeed: 1, invertLook: false, camShake: 1,
 };
 try { Object.assign(prefs, JSON.parse(localStorage.getItem('hs-prefs') || '{}')); } catch { /* storage off */ }
 const savePrefs = () => { try { localStorage.setItem('hs-prefs', JSON.stringify(prefs)); } catch { /* storage off */ } };
@@ -228,6 +229,7 @@ function onPhase() {
   syncRoster();
   const fresh = uid !== lastUid && (phase === 'hide' || phase === 'seek');
   if (fresh) { startRound(); syncBreaks(); }
+  if ((phase === 'hide' && lastPhase !== 'hide' && myRow()?.team !== 'red') || (phase === 'seek' && lastPhase !== 'seek' && (onSpeedway() || myRow()?.team === 'red'))) cam?.sweep();
   const row = myRow();
   if (phase === 'hide') {
     go('game');
@@ -404,7 +406,7 @@ onUI('spectate', ({ dir }) => cycleSpectate(dir || 1));
 onUI('settings', (s) => {
   const oldQ = prefs.quality;
   if (s.matchSettings) match.setSettings?.(s.matchSettings);
-  for (const k of ['quality', 'volume', 'invertPitch', 'touchSteer', 'camera', 'gore', 'lookSpeed', 'invertLook']) if (s[k] !== undefined) prefs[k] = s[k];
+  for (const k of ['quality', 'volume', 'invertPitch', 'touchSteer', 'camera', 'gore', 'lookSpeed', 'invertLook', 'camShake']) if (s[k] !== undefined) prefs[k] = s[k];
   savePrefs(); applyPrefs();
   if (prefs.quality !== oldQ) ui.toast('Graphics change applies next time you open the game', 'info');
 });
@@ -424,7 +426,7 @@ function applyPrefs() {
   input.setOptions({ invertPitch: prefs.invertPitch, touchSteer: prefs.touchSteer, lookSpeed: prefs.lookSpeed, invertLook: prefs.invertLook });
   lens?.clear();
   if (fx) fx.gore = prefs.gore;
-  cam?.setMode(prefs.camera === 'hood' ? 'hood' : 'chase');
+  if (cam) { cam.shakeAmount = prefs.camShake; if (cam.mode !== 'orbit') cam.setMode(prefs.camera); }
 }
 
 function cycleSpectate(dir) {
@@ -573,7 +575,7 @@ function frame(now) {
 
   const pad = input.poll();
   if (pad.pause && inMatch()) go(screen === 'game' ? 'paused' : 'game');
-  if (pad.camera && screen === 'game') { prefs.camera = prefs.camera === 'chase' ? 'hood' : 'chase'; savePrefs(); applyPrefs(); ui.setPrefs?.(prefs); }
+  if (pad.camera && screen === 'game') { { const all = ChaseCam.VIEWS; prefs.camera = all[(all.indexOf(prefs.camera) + 1) % all.length]; } ui.toast(CAMERA_NAMES[prefs.camera], 'info'); savePrefs(); applyPrefs(); ui.setPrefs?.(prefs); }
   match.paused = !!(paused && net.lobby?.solo);
   match.update(dt);
   countdown();
@@ -634,8 +636,10 @@ function placeCamera(dt, pad) {
       subject = cars.get(spectate) || me;
     }
     if (subject) {
-      for (const c of cars.values()) c.vehicle.hideDriver = c === subject && cam.mode === 'hood';
-      cam.update(dt, subject.vehicle, { x: pad.lookX, y: pad.lookY, yaw: pad.freeYaw, pitch: pad.freePitch }, { reverse: subject.vehicle.speed < -2 });
+      for (const c of cars.values()) c.vehicle.hideDriver = c === subject && cam.firstPerson;
+      const over = match.state.phase === 'over';   // the end of a round circles the car like a replay
+      if (over !== (cam.mode === 'orbit')) cam.setMode(over ? 'orbit' : prefs.camera);
+      cam.update(dt, subject.vehicle, { x: pad.lookX, y: pad.lookY, yaw: pad.freeYaw, pitch: pad.freePitch }, { reverse: subject.vehicle.speed < -2, back: !!pad.back && screen === 'game' });
       focus.copy(subject.vehicle.position);
       return subject;
     }
@@ -815,7 +819,7 @@ setInterval(() => {
 
 for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => audio.unlock(), { passive: true });
 if (new URLSearchParams(location.search).has('dev') || location.hostname === 'localhost') {
-  window.game = { get ctx() { return ctx; }, get city() { return city; }, cars, net, match, ui, input, prefs, get fx() { return fx; }, get peds() { return peds; }, get lens() { return lens; }, get composer() { return composer; } };
+  window.game = { get ctx() { return ctx; }, get city() { return city; }, cars, net, match, ui, input, prefs, get fx() { return fx; }, get peds() { return peds; }, get lens() { return lens; }, get composer() { return composer; }, get cam() { return cam; } };
 }
 boot().catch((e) => {
   console.error(e);

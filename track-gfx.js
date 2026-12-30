@@ -1,6 +1,6 @@
 // Painted things that only the speedway has: sponsor boards and signs (one atlas), chain link, the crowd, small extra materials.
 import * as THREE from 'three';
-import { rng } from './config.js?v=myaafm5p';
+import { rng } from './config.js?v=myae73s4';
 
 const ADS = [ // invented companies, quiet colours: nothing here may look like a player's car
   ['TUMBLEDOWN TYRES', '#23282a', '#f0b429'], ['OFF-CAMBER OIL', '#e6dfcd', '#2d4238'], ['LOOSE NUT TOOLS', '#c8912e', '#22201c'], ['SLOW LEAK RADIATORS', '#3b4a44', '#ece4d0'],

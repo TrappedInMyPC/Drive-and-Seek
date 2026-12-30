@@ -7,7 +7,7 @@
 //   c [seq, carNet]              x extra (match.js: pending tag reports)
 //   host only: t host term   m lobby meta   s host state   b [seq, [botIndex, carNet], ...]
 // Main room keys: n name, lob advert | absent, h heartbeat.
-import { DEFAULT_SETTINGS, CAR_COUNT, DRIVERS } from './config.js?v=myaafm5p';
+import { DEFAULT_SETTINGS, CAR_COUNT, DRIVERS } from './config.js?v=myae73s4';
 
 export const MAX_BOTS = 8;
 export const MAX_PLAYERS = 12;

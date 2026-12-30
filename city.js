@@ -1,12 +1,12 @@
 // The city: physical world, visuals, light, breakable street furniture, navigation graph and minimap.
 import * as THREE from 'three';
-import { rng, clamp } from './config.js?v=myaafm5p';
-import { makeTextures, L } from './city-tex.js?v=myaafm5p';
-import { Builder, freeBuf, bakeMap, makeMaterial, makeSky } from './city-gfx.js?v=myaafm5p';
-import { layout, HALF, WATER_Y, RIVER_Y } from './city-layout.js?v=myaafm5p';
-import { Props, makeBlocker } from './city-props.js?v=myaafm5p';
-import { Hazards, bridgeEdges } from './city-hazards.js?v=myaafm5p';
-import { Breaks } from './city-break.js?v=myaafm5p';
+import { rng, clamp } from './config.js?v=myae73s4';
+import { makeTextures, L } from './city-tex.js?v=myae73s4';
+import { Builder, freeBuf, bakeMap, makeMaterial, makeSky } from './city-gfx.js?v=myae73s4';
+import { layout, HALF, WATER_Y, RIVER_Y } from './city-layout.js?v=myae73s4';
+import { Props, makeBlocker } from './city-props.js?v=myae73s4';
+import { Hazards, bridgeEdges } from './city-hazards.js?v=myae73s4';
+import { Breaks } from './city-break.js?v=myae73s4';
 
 const tick = () => new Promise(r => setTimeout(r));
 

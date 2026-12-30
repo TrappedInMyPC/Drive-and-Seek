@@ -1,7 +1,7 @@
 // Car body surfaces. Built in ground space (y = 0 is the road) and shifted by COM_H at the end. Nose at -Z.
 import * as THREE from 'three';
-import { STYLES, COM_H, PANELS } from './vehicle-styles.js?v=myaafm5p';
-import { FACES } from './vehicle-faces.js?v=myaafm5p';
+import { STYLES, COM_H, PANELS } from './vehicle-styles.js?v=myae73s4';
+import { FACES } from './vehicle-faces.js?v=myae73s4';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), lerp = (a, b, t) => a + (b - a) * t, sm = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 const D2R = Math.PI / 180;
@@ -515,4 +515,13 @@ export function buildBody(style, quality) {
   const solid = B.finish(), glass = G.finish(), last = PANELS.length;
   const panes = G.panes.map((p) => { const i = G.parts.indexOf(p.p), o = glass.ranges[i][0]; return { a: p.a + o, b: p.b + o, c: [p.c[0], p.c[1] - COM_H, p.c[2]] }; });
   return { solid, glass, panes, lamps, tris: (solid.index.length + glass.index.length) / 3 };
+}
+
+/** Where the in-car cameras sit, in body space (origin at the centre of mass). */
+export function viewPoints(style) {
+  const g = shapeOf(style), S = g.seat3, z = g.zA - 0.12;
+  return {
+    cockpit: [-S.x, S.y - COM_H + 0.74 * S.k, S.z - 0.16],
+    hood: [0, g.topY(0, z) - COM_H + 0.30, z],
+  };
 }

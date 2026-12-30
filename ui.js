@@ -1,5 +1,5 @@
 // Menus and HUD. All DOM is built here inside `root`; text from other players only ever goes through textContent.
-import { DEFAULT_SETTINGS, clamp } from './config.js?v=myaafm5p';
+import { DEFAULT_SETTINGS, clamp } from './config.js?v=myae73s4';
 
 // ---- small DOM helpers ----
 function h(tag, props, ...kids) {
@@ -126,7 +126,7 @@ export class UI extends EventTarget {
     this.screen = null; this.stack = []; this.net = { status: null, lobbies: [], name: '' };
     this.lobby = null; this.ready = false; this.style = 0; this.driver = 0; this.driverNames = DRIVER_NAMES; this.styles = STYLE_LIST;
     let phone = false; try { phone = matchMedia('(pointer: coarse)').matches; } catch { /* old browser */ }
-    this.prefs = load('hs-prefs', { quality: phone ? 'low' : 'high', volume: 0.8, invertPitch: false, touchSteer: 'stick', camera: 'chase', gore: 'red', lookSpeed: 1, invertLook: false });
+    this.prefs = load('hs-prefs', { quality: phone ? 'low' : 'high', volume: 0.8, invertPitch: false, touchSteer: 'stick', camera: 'chase', gore: 'red', lookSpeed: 1, invertLook: false, camShake: 1 });
     this.maps = MAPS; this.unstuck = { ready: true, left: 0 };
     this.soloRules = load('hs-solo', { ...DEFAULT_SETTINGS, bots: 5 });
     this.newLobby = load('hs-lobby', { isPublic: true, max: 8 });
@@ -527,7 +527,8 @@ export class UI extends EventTarget {
       row('Graphics', 'quality', [['low', 'Fast'], ['med', 'Balanced'], ['high', 'Best']]),
       h('p.hint', { textContent: 'If driving feels choppy, choose Fast.' }),
       row('Touch steering', 'touchSteer', [['stick', 'Thumb stick'], ['buttons', 'Left and right']]),
-      row('Camera', 'camera', [['chase', 'Behind the car'], ['hood', 'On the bonnet']]),
+      row('Camera', 'camera', [['chase', 'Close'], ['far', 'Far'], ['cockpit', 'Driver'], ['hood', 'Bonnet'], ['bumper', 'Bumper']]),
+      this._slider('Camera shake', 'cam-shake', p.camShake ?? 1, 0, 1.5, 0.1, put('camShake')),
       row('Pedestrian hits', 'gore', [['red', 'Red splash'], ['off', 'Off']]),
       this._slider('Mouse look speed', 'look-speed', p.lookSpeed, 0.3, 2.5, 0.1, put('lookSpeed')),
       this._switch('Flip up and down when looking', !!p.invertLook, put('invertLook')),
@@ -538,8 +539,8 @@ export class UI extends EventTarget {
     const dev = this.root.classList.contains('is-touch') ? 'touch' : this.root.classList.contains('is-pad') ? 'pad' : 'keys';
     const sets = {
       touch: [['Steer', 'Left thumb, anywhere on the left side'], ['Drift', 'Rest a thumb between Gas and Drift to hold both'], ['Lean', 'Steer hard while you drift'], ['Tilt in the air', 'The same thumb: push for front tilt, pull for back tilt'], ['Look around', 'Drag on the right side'], ['Repair', 'Tap the little car. It needs 18 s between repairs']],
-      keys: [['Drive', 'W A S D or arrow keys'], ['Boost', 'Shift'], ['Drift', 'Space'], ['Lean', 'Q and E on the ground'], ['Front and back tilt', 'W and S in the air'], ['Turn and roll', 'A and D, Q and E in the air'], ['Repair', 'F, every 18 s'], ['Flip upright', 'R'], ['Horn', 'H'], ['Headlights', 'L'], ['Look around', 'Move the mouse. The view swings back by itself'], ['Free the mouse', 'Esc'], ['Camera', 'C'], ['Full screen', 'Alt and Enter']],
-      pad: [['Gas and brake', 'Right and left trigger'], ['Boost', 'A or Cross'], ['Drift', 'X or Square'], ['Lean', 'Bumpers'], ['Tilt in the air', 'Left stick, bumpers to roll'], ['Repair', 'Y or Triangle, every 18 s'], ['Flip upright', 'B or Circle'], ['Horn', 'Press the left stick'], ['Headlights', 'D-pad up'], ['Look around', 'Right stick'], ['Camera', 'Press the right stick']],
+      keys: [['Drive', 'W A S D or arrow keys'], ['Boost', 'Shift'], ['Drift', 'Space'], ['Lean', 'Q and E on the ground'], ['Front and back tilt', 'W and S in the air'], ['Turn and roll', 'A and D, Q and E in the air'], ['Repair', 'F, every 18 s'], ['Flip upright', 'R'], ['Horn', 'H'], ['Headlights', 'L'], ['Look around', 'Move the mouse. The view swings back by itself'], ['Free the mouse', 'Esc'], ['Change camera', 'C'], ['Look behind', 'Hold B'], ['Full screen', 'Alt and Enter']],
+      pad: [['Gas and brake', 'Right and left trigger'], ['Boost', 'A or Cross'], ['Drift', 'X or Square'], ['Lean', 'Bumpers'], ['Tilt in the air', 'Left stick, bumpers to roll'], ['Repair', 'Y or Triangle, every 18 s'], ['Flip upright', 'B or Circle'], ['Horn', 'Press the left stick'], ['Headlights', 'D-pad up'], ['Look around', 'Right stick'], ['Change camera', 'Press the right stick'], ['Look behind', 'Hold D-pad down']],
     };
     const table = h('dl.keys'), fill = k => table.replaceChildren(...sets[k].map(([a, b]) => h('div', null, h('dt', { textContent: a }), h('dd', { textContent: b })))); fill(dev);
     return this._board('How to play', { wide: true }, h('div.cols', null,
