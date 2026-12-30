@@ -1,5 +1,5 @@
 // Menus and HUD. All DOM is built here inside `root`; text from other players only ever goes through textContent.
-import { DEFAULT_SETTINGS, clamp } from './config.js?v=my9ly6dv';
+import { DEFAULT_SETTINGS, clamp } from './config.js?v=my9m23ob';
 
 // ---- small DOM helpers ----
 function h(tag, props, ...kids) {

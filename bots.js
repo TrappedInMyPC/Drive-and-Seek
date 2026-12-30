@@ -1,6 +1,6 @@
 // Bot drivers: A* on the city graph, look-ahead steering with corner speeds,
 // hiders that park, hold their nerve and run, seekers that only know what they have seen or heard.
-import { H, GROUPS, clamp, rng } from './config.js?v=my9ly6dv';
+import { H, GROUPS, clamp, rng } from './config.js?v=my9m23ob';
 
 /* ------------------------------------------------------------------ navigation */
 

@@ -2,8 +2,8 @@
 // One draw call each: eight rigid parts share a geometry and are posed by a small matrix array in the vertex shader.
 // Local space: origin at the hip, +Y up, -Z forwards, about 1 unit tall.
 import * as THREE from 'three';
-import { Builder, shapeOf } from './vehicle-body.js?v=my9ly6dv';
-import { COM_H } from './vehicle-styles.js?v=my9ly6dv';
+import { Builder, shapeOf } from './vehicle-body.js?v=my9m23ob';
+import { COM_H } from './vehicle-styles.js?v=my9m23ob';
 
 const BODY = 0, HEAD = 1, ARM_L = 2, ARM_R = 3, GAG_A = 4, GAG_B = 5, LIDS = 6, MOUTH = 7, N = 8;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), lerp = (a, b, t) => a + (b - a) * t;
