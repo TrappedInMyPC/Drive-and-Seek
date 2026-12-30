@@ -22,9 +22,10 @@ Drag the unzipped folder onto https://app.netlify.com/drop
 
 Create a lobby and press "Copy invite". The link takes friends straight into it. Public lobbies also show in everybody's list.
 
-Players connect directly to each other. Public relays (Nostr) only help them find one another.
-- Players' internet addresses are visible to each other, as with any direct connection game.
-- Some school, office and mobile networks block direct connections. If that affects your friends, add a TURN server in net-config.js.
+Players reach each other two ways at once: a direct link between browsers when their networks allow it, and otherwise free public relays that pass small messages encrypted with the lobby code.
+- If somebody cannot join, both of you open check.html on the site. It shows which connections work.
+- Players with a direct link can technically see each other's internet address.
+- The relays are shared public services with no guarantees. For a busy game, run your own and list it in net-config.js.
 - If you publish a changed version, change APP_ID in net-config.js so different versions do not mix.
 
-Libraries: three.js (MIT), Rapier (Apache 2.0), Trystero (MIT). See the licenses folder. Sound credits are in the game under Settings.
+Libraries: three.js (MIT), Rapier (Apache 2.0), Trystero (MIT), MQTT.js (MIT). See the licenses folder. Sound credits are in the game under Settings.
