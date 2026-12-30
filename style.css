@@ -143,7 +143,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px;
 [data-rush="1"] .clock { background: var(--yellow); color: var(--ink); } [data-rush="1"] .clock span { color: var(--ink); }
 .map { position: absolute; left: calc(var(--m) + var(--sl)); bottom: calc(var(--m) + var(--sb)); width: 196px; } .map canvas { display: block; width: 100%; aspect-ratio: 1; border-radius: 12px; border: 3px solid var(--slate); background: #16202b; } .map p { margin-bottom: 5px; font-weight: 700; font-size: 15px; text-shadow: 0 1px 3px #000c, 0 0 1px #000; }
 .map { display: flex; flex-direction: column-reverse; }
-.top-right { position: absolute; top: calc(12px + var(--st)); right: calc(12px + var(--sr)); }
+.top-right { position: absolute; top: calc(12px + var(--st)); right: calc(12px + var(--sr)); display: flex; gap: 8px; }
 .icon { width: 46px; height: 46px; display: grid; place-items: center; background: #1b2733d9; border-radius: 10px; }
 .feed { position: absolute; top: calc(12px + var(--st)); right: calc(70px + var(--sr)); display: grid; gap: 4px; justify-items: end; max-width: 270px; } .feed li { padding: 7px 11px 4px; background: #1b2733d9; border-radius: 7px; font-weight: 700; font-size: 15px; line-height: 1.2; animation: fade 1s 7s both reverse; } .feed .red { border-right: 5px solid var(--red); } .feed .blue { border-right: 5px solid var(--blue); }
 .air { position: absolute; top: calc(18% + var(--st)); left: 50%; transform: translateX(-50%); text-align: center; text-shadow: 0 2px 10px #0009, 0 0 2px #000a; } .air b { display: block; font: 800 64px/.9 var(--plate); font-variant-numeric: tabular-nums; } .air span { font-weight: 700; } .air[data-landed="1"] b { color: var(--yellow); }
@@ -238,3 +238,10 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px;
   [data-screen=game] .toasts { top: calc(262px + var(--st)); }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } .flash.go { animation: none; } .feed li { animation-duration: .01ms !important; animation-delay: 7s !important; } }
+
+/* upright phones: the top bar needs the room, so full screen lives on the home and pause screens */
+@media (max-width: 600px) and (orientation: portrait) {
+  .top-right .full { display: none; }
+  nav.links { flex-wrap: wrap; row-gap: 4px; }
+}
+nav.links button { white-space: nowrap; }

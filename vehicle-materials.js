@@ -13,6 +13,7 @@ export function bodyMaterial(u, quality) {
   const high = quality === 'high';
   const m = high ? new THREE.MeshPhysicalMaterial({ clearcoat: 1, clearcoatRoughness: 0.05 }) : new THREE.MeshStandardMaterial();
   m.vertexColors = true; m.roughness = 1; m.metalness = 1;
+  m.side = THREE.DoubleSide; m.shadowSide = THREE.BackSide;   // panels have an inside: plain dark lining
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', VERT_HEAD).replace('#include <begin_vertex>', VERT_BODY);
@@ -33,12 +34,13 @@ float gBare, gBurn;${NOISE}`)
   }
   float grime = smoothstep(-.02, -.30, vObj.y) * .38;
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.07, .063, .055), grime * paint);
+  if (!gl_FrontFacing) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.045, .043, .042), paint);
   gBurn = 0.;
   if (uChar > .001) { float s1 = n31(vObj * 5.), s2 = n31(vObj * 23.); gBurn = clamp(uChar * 1.7 - s1 * .5, 0., 1.);
     vec3 soot = mix(vec3(.007, .0065, .006), vec3(.060, .038, .024), smoothstep(.55, .95, s2) * .7 + smoothstep(.6, .9, s1) * .3); diffuseColor.rgb = mix(diffuseColor.rgb, soot, gBurn); }
 }`)
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = clamp(vMat.y + gBare * .22 + smoothstep(-.02, -.30, vObj.y) * .16 * step(.5, vMat.x), .03, 1.); roughnessFactor = mix(roughnessFactor, .93, gBurn);`)
-      .replace('#include <metalnessmap_fragment>', `float metalnessFactor = mix(vMat.z, .75, gBare) * (1. - .85 * gBurn);`)
+      .replace('#include <metalnessmap_fragment>', `float metalnessFactor = mix(vMat.z, .75, gBare) * (1. - .85 * gBurn); if (!gl_FrontFacing && vMat.x > .5) { roughnessFactor = .85; metalnessFactor = 0.; }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 { float id = floor(vMat.w * 10. + .5); float ok = 1. - smoothstep(.45, .8, vWear);
   if (id == 1.) totalEmissiveRadiance += vec3(1., .93, .80) * uHead * 7. * ok;
@@ -49,9 +51,10 @@ float gBare, gBurn;${NOISE}`)
   else if (id == 6.) totalEmissiveRadiance += vec3(1., .33, .08) * uHeat * 3.;
   if (uEmber > .001) { float hot = smoothstep(.48, .80, n31(vObj * 2.6 + 3.)), vein = 1. - smoothstep(.0, .085, abs(n31(vObj * 8.) - .5)), glow = hot * (vein * .9 + .10); totalEmissiveRadiance += mix(vec3(.55, .035, .004), vec3(1., .26, .04), glow) * glow * uEmber * 1.7; }
   if (uFresh > .01) totalEmissiveRadiance += vec3(1., .72, .3) * uFresh * vWear * .8;
+  if (!gl_FrontFacing) totalEmissiveRadiance = vec3(0.);
 }`);
     if (high) s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
-material.clearcoat *= step(.5, vMat.x) * (1. - gBare) * (1. - .5 * vWear) * (1. - gBurn);`);
+material.clearcoat *= (gl_FrontFacing ? 1. : 0.) * step(.5, vMat.x) * (1. - gBare) * (1. - .5 * vWear) * (1. - gBurn);`);
   };
   m.customProgramCacheKey = () => 'hs-body-' + (high ? 'h' : 'm');
   return m;

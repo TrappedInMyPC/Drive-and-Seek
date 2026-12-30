@@ -1,5 +1,5 @@
 // Menus and HUD. All DOM is built here inside `root`; text from other players only ever goes through textContent.
-import { DEFAULT_SETTINGS, clamp } from './config.js?v=my9m23ob';
+import { DEFAULT_SETTINGS, clamp } from './config.js?v=myaafm5p';
 
 // ---- small DOM helpers ----
 function h(tag, props, ...kids) {
@@ -25,6 +25,7 @@ const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 
 const ICON = {
   back: () => svg('0 0 24 24', '<path d="M14 5 7 12l7 7M7.5 12H20"/>', 'line'),
+  full: (on) => svg('0 0 24 24', on ? '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>' : '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', 'line'),
   pause: () => svg('0 0 24 24', '<path d="M8 5v14M16 5v14"/>', 'line'),
   camera: () => svg('0 0 24 24', '<path d="M3 7h12v10H3zM15 11l6-3v8l-6-3z"/>', 'line'),
   lights: () => svg('0 0 24 24', '<path d="M12 5h-1a7 7 0 0 0 0 14h1zM16 7h5M16 12h5M16 17h5"/>', 'line'),
@@ -138,6 +139,7 @@ export class UI extends EventTarget {
     this.flashEl = h('.flash');
     this.loadEl = h('.maploading', { hidden: true, role: 'progressbar', 'aria-label': 'Loading the map' }, h('p'), h('div', null, h('i'), h('b')));
     root.append(this.hudEl, this.loadEl, this.flashEl, this.stage, this.over);
+    this._watchFull();
     addEventListener('keydown', e => {
       if (e.code === 'KeyU' && !e.repeat && this.screen === 'game' && !this.el.offer.hidden) { this._emit('unstuck'); return; }
       if (e.code !== 'Escape' || e.repeat) return;
@@ -248,7 +250,7 @@ export class UI extends EventTarget {
         this._post('Play solo', () => this._open('solo'), 'With bots', '.go'),
         this.findPost = this._post('Find a lobby', () => this._open('browse'), n ? plural(n, 'open lobby', 'open lobbies') : 'Or enter a code'),
         this._post('Create a lobby', () => this._open('create'), 'Invite friends')),
-      h('nav.links', { 'aria-label': 'More' }, ...[['Garage', 'garage'], ['Settings', 'settings'], ['How to play', 'help']].map(([t, s]) => h('button', { textContent: t, onclick: () => this._open(s) }))),
+      h('nav.links', { 'aria-label': 'More' }, ...[['Garage', 'garage'], ['Settings', 'settings'], ['How to play', 'help']].map(([t, s]) => h('button', { textContent: t, onclick: () => this._open(s) })), this._fullBtn()),
       h('label.driver', null, h('span', { textContent: 'Driver name' }), name),
       this.netLine = h('p.net', { role: 'status' }, this._netText()));
   }
@@ -536,7 +538,7 @@ export class UI extends EventTarget {
     const dev = this.root.classList.contains('is-touch') ? 'touch' : this.root.classList.contains('is-pad') ? 'pad' : 'keys';
     const sets = {
       touch: [['Steer', 'Left thumb, anywhere on the left side'], ['Drift', 'Rest a thumb between Gas and Drift to hold both'], ['Lean', 'Steer hard while you drift'], ['Tilt in the air', 'The same thumb: push for front tilt, pull for back tilt'], ['Look around', 'Drag on the right side'], ['Repair', 'Tap the little car. It needs 18 s between repairs']],
-      keys: [['Drive', 'W A S D or arrow keys'], ['Boost', 'Shift'], ['Drift', 'Space'], ['Lean', 'Q and E on the ground'], ['Front and back tilt', 'W and S in the air'], ['Turn and roll', 'A and D, Q and E in the air'], ['Repair', 'F, every 18 s'], ['Flip upright', 'R'], ['Horn', 'H'], ['Headlights', 'L'], ['Look around', 'Move the mouse. The view swings back by itself'], ['Free the mouse', 'Esc'], ['Camera', 'C']],
+      keys: [['Drive', 'W A S D or arrow keys'], ['Boost', 'Shift'], ['Drift', 'Space'], ['Lean', 'Q and E on the ground'], ['Front and back tilt', 'W and S in the air'], ['Turn and roll', 'A and D, Q and E in the air'], ['Repair', 'F, every 18 s'], ['Flip upright', 'R'], ['Horn', 'H'], ['Headlights', 'L'], ['Look around', 'Move the mouse. The view swings back by itself'], ['Free the mouse', 'Esc'], ['Camera', 'C'], ['Full screen', 'Alt and Enter']],
       pad: [['Gas and brake', 'Right and left trigger'], ['Boost', 'A or Cross'], ['Drift', 'X or Square'], ['Lean', 'Bumpers'], ['Tilt in the air', 'Left stick, bumpers to roll'], ['Repair', 'Y or Triangle, every 18 s'], ['Flip upright', 'B or Circle'], ['Horn', 'Press the left stick'], ['Headlights', 'D-pad up'], ['Look around', 'Right stick'], ['Camera', 'Press the right stick']],
     };
     const table = h('dl.keys'), fill = k => table.replaceChildren(...sets[k].map(([a, b]) => h('div', null, h('dt', { textContent: a }), h('dd', { textContent: b })))); fill(dev);
@@ -554,10 +556,44 @@ export class UI extends EventTarget {
       h('div', null, this._segment('Controls for', [['touch', 'Touch'], ['keys', 'Keyboard'], ['pad', 'Gamepad']], dev, fill), table)));
   }
 
+  // ---------- full screen ----------
+  get _isFull() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+  _fullBtn(icon) {
+    const b = h(icon ? 'button.icon.full' : 'button.full', { onclick: () => { b.blur(); this.toggleFull(); } });
+    this._labelFull(b, icon); (this._fulls ||= new Set()).add([b, icon]);
+    return b;
+  }
+  _labelFull(b, icon) {
+    const text = this._isFull ? 'Exit full screen' : 'Full screen';
+    b.setAttribute('aria-label', text);
+    if (icon) b.replaceChildren(ICON.full(this._isFull)); else b.textContent = text;
+  }
+  /** Call from a click or key press. */
+  async toggleFull() {
+    const d = document, el = d.documentElement;
+    try {
+      if (this._isFull) { await (d.exitFullscreen || d.webkitExitFullscreen).call(d); return; }
+      if (matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone) return this.toast('Already full screen.');
+      const enter = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (!enter) throw 0;
+      await enter.call(el, { navigationUI: 'hide' });
+      navigator.keyboard?.lock?.(['Escape']).catch(() => {});          // Esc pauses; hold it to leave full screen
+      screen.orientation?.lock?.('landscape').catch(() => {});         // phones turn sideways where the browser lets us
+    } catch {
+      const phone = /iP(hone|od)/.test(navigator.userAgent) && self === top;
+      this.toast(phone ? 'On iPhone, tap Share, then Add to Home Screen. It opens full screen from there.' : 'This browser does not allow full screen here.', 'warn');
+    }
+  }
+  _watchFull() {
+    const sync = () => { for (const e of [...this._fulls || []]) { if (!e[0].isConnected && this._fulls.size > 12) this._fulls.delete(e); else this._labelFull(...e); } if (!this._isFull) { try { navigator.keyboard?.unlock?.(); screen.orientation?.unlock?.(); } catch { /* nothing held */ } } };
+    for (const t of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(t, sync);
+    addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.altKey) { e.preventDefault(); this.toggleFull(); } }, true);
+  }
+
   _paused() {
     return h('section', null, h('h2', { textContent: 'Paused' }), h('p.hint', { textContent: this.lobby && !this.lobby.solo ? 'The round carries on without you.' : 'Take your time.' }),
       h('nav.posts', { 'aria-label': 'Paused' }, this._post('Keep driving', () => this._emit('resume'), null, '.go'), this.unstuckBtn = this._post('Unstuck my car', () => this._emit('unstuck'), ' '), this._post('Leave game', () => this._emit('leave'))),
-      h('nav.links', { 'aria-label': 'More' }, h('button', { textContent: 'Settings', onclick: () => this._open('settings') }), h('button', { textContent: 'How to play', onclick: () => this._open('help') })));
+      h('nav.links', { 'aria-label': 'More' }, h('button', { textContent: 'Settings', onclick: () => this._open('settings') }), h('button', { textContent: 'How to play', onclick: () => this._open('help') }), this._fullBtn()));
   }
 
   // rows: [{name, team, score, isMe, isBot, alive, catches?}]   winner: 'blue'|'red' (or 'hiders'|'seekers'), null for a draw
@@ -582,7 +618,7 @@ export class UI extends EventTarget {
     const hud = h('div.hud', null,
       h('div.gantry', null, e.team = h('div.team'), h('div.clock', null, e.caption = h('span'), e.time = h('b')), h('div.left', { title: 'Hiders left' }, e.left = h('b'), e.leftOf = h('span'))),
       h('div.map', null, e.map = h('canvas', { width: 10, height: 10 }), e.area = h('p')),
-      h('div.top-right', null, h('button.icon', { 'aria-label': 'Pause', onclick: ev => { ev.currentTarget.blur(); this._emit('pause'); } }, ICON.pause())),
+      h('div.top-right', null, this._fullBtn(true), h('button.icon', { 'aria-label': 'Pause', onclick: ev => { ev.currentTarget.blur(); this._emit('pause'); } }, ICON.pause())),
       e.feed = h('ul.feed', { 'aria-live': 'polite' }),
       e.air = h('div.air', { hidden: true }, e.airT = h('b'), h('span', { textContent: 'in the air' })),
       e.cluster = h('div.dash', null,

@@ -1,7 +1,7 @@
 // Car body surfaces. Built in ground space (y = 0 is the road) and shifted by COM_H at the end. Nose at -Z.
 import * as THREE from 'three';
-import { STYLES, COM_H, PANELS } from './vehicle-styles.js?v=my9m23ob';
-import { FACES } from './vehicle-faces.js?v=my9m23ob';
+import { STYLES, COM_H, PANELS } from './vehicle-styles.js?v=myaafm5p';
+import { FACES } from './vehicle-faces.js?v=myaafm5p';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), lerp = (a, b, t) => a + (b - a) * t, sm = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 const D2R = Math.PI / 180;
@@ -495,7 +495,7 @@ export function buildBody(style, quality) {
 
   // ---- mirrors
   { const z = g.zA + g.cA + 0.20, y = g.topY(g.bF, z) + 0.085, x = g.side(z, 0.95)[0] + 0.10;
-    B.patch((u, v) => { const a = u * Math.PI * 2, b = v * Math.PI, k = (t) => Math.sign(t) * Math.pow(Math.abs(t), 0.7); return [x + k(Math.cos(a)) * Math.sin(b) ** 0.7 * 0.095, y + k(Math.sin(a)) * Math.sin(b) ** 0.7 * 0.062, z - Math.cos(b) * 0.055]; }, low ? 6 : 12, low ? 3 : 6, M.paint, { mirror: true, panel: 7, group: 'mir', away: [x, y, z] });
+    B.patch((u, v) => { const a = u * Math.PI * 2, b = v * Math.PI, k = (t) => Math.sign(t) * Math.pow(Math.abs(t), 0.7); return [x + k(Math.cos(a)) * Math.sin(b) ** 0.7 * 0.095, y + k(Math.sin(a)) * Math.sin(b) ** 0.7 * 0.062, z - Math.cos(b) * 0.055]; }, low ? 6 : 12, low ? 3 : 6, M.paint, { mirror: true, panel: 7, group: 'mir', solid: true });
     B.patch((u, v) => [x + (u - 0.5) * 0.15, y + (v - 0.5) * 0.085, z + 0.058], 1, 1, M.chrome, { mirror: true, panel: 7, group: 'mirg', away: [x, y, z - 1] }); B.box(x - 0.10, y - 0.045, z + 0.0, 0.05, 0.012, 0.02, M.gloss, { mirror: true, panel: 7 }); }
   // ---- cabin
   { const P = g.seat3, fy = g.yB(0) + 0.10, belt = g.yT(0), rear = g.bed ? g.zD - 0.08 : g.zD - 0.1, w0 = Math.min(0.8, g.W(0) - 0.1);

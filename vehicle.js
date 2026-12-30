@@ -1,10 +1,10 @@
 // Vehicle: a custom ray-cast car on a rapier dynamic body, its damage state, networking and visuals.
 // Physics runs without a renderer: when ctx.scene is missing (or ctx.headless is set) no meshes are built.
 import * as THREE from 'three';
-import { GRAVITY, TEAM_COLOR, GROUPS, DRIVERS, clamp, lerp, damp } from './config.js?v=my9m23ob';
-import { STYLES, PANELS, COM_H, MASS, panelCentres } from './vehicle-styles.js?v=my9m23ob';
-import { buildCarMesh } from './vehicle-mesh.js?v=my9m23ob';
-import { shapeOf } from './vehicle-body.js?v=my9m23ob';
+import { GRAVITY, TEAM_COLOR, GROUPS, DRIVERS, clamp, lerp, damp } from './config.js?v=myaafm5p';
+import { STYLES, PANELS, COM_H, MASS, panelCentres } from './vehicle-styles.js?v=myaafm5p';
+import { buildCarMesh } from './vehicle-mesh.js?v=myaafm5p';
+import { shapeOf } from './vehicle-body.js?v=myaafm5p';
 
 export { STYLES, buildCarMesh, PANELS, COM_H };
 
@@ -24,6 +24,7 @@ const SKIRT = ((2 << 16) | 2 | 4) >>> 0, GRACE_HULL = ((2 << 16) | 1 | 4) >>> 0,
 const GEARS = [11, 19, 27, 35, 44, 62];
 const NET_HEAD = 20, NET_DENT = 6, NET_DELAY = 120, NET_EXTRAP = 250, TMOD = 1 << 22;
 const F_BOOST = 1, F_DRIFT = 2, F_BRAKE = 4, F_HONK = 8, F_LIGHTS = 16, F_AIR = 32, F_REVERSE = 64, F_GHOST = 128, F_THROTTLE = 512, F_TELE = 256, F_WRECK = 1024, F_GRACE = 2048;
+const LEAN_ANGLE = 0.165;   // radians of body lean at full input
 const DEAD = { throttle: 0, steer: 0, drift: false, boost: false, pitch: 0, roll: 0, lean: 0 };
 const BURN = 1.7, WRECK_AT = 0.1;                         // seconds after explode()
 const LAUNCH_MIN = 11, LAUNCH_FULL = 24, LAUNCH_WAIT = 0.8;    // m/s, m/s, s
@@ -194,20 +195,32 @@ export class Vehicle {
     this.position.set(g[0], g[1] + 0.5, g[2]); this.quaternion.identity(); this.velocity.set(0, 0, 0); this.angularVelocity.set(0, 0, 0);
   }
 
+  /** How far the left wheels reach down (and the right ones tuck up) for the lean, in metres. */
+  _reach() {
+    let k = this._leanSm || 0;
+    if (this.mode === 'remote') { // their lean is not sent: read it from the body, beyond ordinary cornering roll
+      const G = this._gn, R = this.right, phi = Math.asin(clamp(-(R.x * G.x + R.y * G.y + R.z * G.z), -1, 1));
+      k = this._farLean = lerp(this._farLean || 0, clamp((Math.abs(phi) - 0.07) / 0.09, 0, 1) * Math.sign(phi), 0.15);
+    }
+    return clamp(k, -1, 1) * LEAN_ANGLE * this.dims.track / 2;
+  }
+
   _castWheels(dt) {
     const { physics } = this.ctx, P = this.position, U = this.up, R = this.right, F = this.forward, ray = this._ray;
     let down = 0, plats = 0, bx = 0, by = 0, bz = 0, yaw = 0;
     ray.dir = { x: -U.x, y: -U.y, z: -U.z };
+    // Leaning reaches down with the springs on the high side and tucks up the low side, so all four tyres keep their grip.
+    const reach = this._reach();
     for (const w of this.wheels) {
-      const y = this._rayTop, z = -w.z;
+      const y = this._rayTop, z = -w.z, len = this._rayLen + reach * (w.x < 0 ? 1 : -1);
       ray.origin = { x: P.x + R.x * w.x + U.x * y + F.x * z, y: P.y + R.y * w.x + U.y * y + F.y * z, z: P.z + R.z * w.x + U.z * y + F.z * z };
-      const hit = physics.castRayAndGetNormal(ray, this._rayLen, true, undefined, GROUPS.rayWheel, undefined, this.body);
+      const hit = physics.castRayAndGetNormal(ray, len, true, undefined, GROUPS.rayWheel, undefined, this.body);
       let ok = false;
       if (hit && hit.timeOfImpact > 1e-4) {
         const n = hit.normal, un = n.x * U.x + n.y * U.y + n.z * U.z;
         if (un > 0.3) {
           ok = true;
-          const t = hit.timeOfImpact, comp = this._rayLen - t;
+          const t = hit.timeOfImpact, comp = len - t;
           w.un = un; w.comp = comp;
           w.point[0] = ray.origin.x - U.x * t; w.point[1] = ray.origin.y - U.y * t; w.point[2] = ray.origin.z - U.z * t;
           w.normal[0] = n.x; w.normal[1] = n.y; w.normal[2] = n.z;
@@ -220,7 +233,7 @@ export class Vehicle {
       }
       if (!ok) { w.comp = Math.max(0, w.comp - dt * 1.6); w.load = 0; w.hit = null; w.dyn = w.plat = false; w.staticF = w.staticL = 0; }
       w.contact = ok;
-      w.y = this._wheelDroopY + Math.min(w.comp, TUNE.travel);
+      w.y = this._wheelDroopY - reach * (w.x < 0 ? 1 : -1) + Math.min(w.comp, TUNE.travel);
     }
     this._onPlat = plats >= 2;                            // riding something that moves: drive relative to it
     if (this._onPlat) { this._base.set(bx / plats, by / plats, bz / plats); this._baseYaw = -yaw / plats; } else { this._base.set(0, 0, 0); this._baseYaw = 0; }
@@ -567,9 +580,9 @@ export class Vehicle {
     // ---- leaning on the suspension: a target angle, so it can never tip the car over
     if (wd >= 2 && free && !dying && U.y > 0.5) {
       this._leanSm = approach(this._leanSm || 0, leanIn, dt * 6);
-      if (Math.abs(this._leanSm) > 0.01) {
+      if (Math.abs(this._leanSm) > 0.01) { // the springs do the leaning (see _reach); this only makes it brisk
         const G = this._gn, phi = Math.asin(clamp(-(R.x * G.x + R.y * G.y + R.z * G.z), -1, 1));   // + = right side down
-        const tq = clamp(this._leanSm * 11800 + (this._leanSm * 0.165 - phi) * 110000 + wz * 5200, -30000, 30000);
+        const tq = clamp((this._leanSm * LEAN_ANGLE - phi) * 30000 + wz * 2600, -7000, 7000);
         angI(0, 0, -tq / INERTIA.z);
       }
     } else this._leanSm = 0;

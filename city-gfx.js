@@ -1,7 +1,7 @@
 // Geometry builder (visuals + colliders from the same calls), the shared city material, sky and baked top-down light map.
 import * as THREE from 'three';
-import { GROUPS } from './config.js?v=my9m23ob';
-import { L, TILE, ROUGH, LAYERS } from './city-tex.js?v=my9m23ob';
+import { GROUPS } from './config.js?v=myaafm5p';
+import { L, TILE, ROUGH, LAYERS } from './city-tex.js?v=myaafm5p';
 
 const CELL = 64;
 const lin = v => { v /= 255; return Math.round(255 * (v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)); };
@@ -85,6 +85,8 @@ export class Builder {
   }
   // convex prism from 4 top corners (anticlockwise from above). bot: absolute y, or {th}. o.skip any of 't','b','0'..'3' (side after corner i)
   wedge(t, bot, o = {}) {
+    let turn = 0; for (let i = 0; i < 4; i++) { const p = t[i], q = t[(i + 1) % 4]; turn += p[0] * q[2] - q[0] * p[2]; }
+    if (turn > 0) { t = [...t].reverse(); if (o.skip) o = { ...o, skip: o.skip.replace(/[02]/g, c => (c === '0' ? '2' : '0')) }; } // corners given the other way round would face inwards
     if (o.L === undefined) o.L = L.concrete; const lo = t.map(p => [p[0], typeof bot === 'number' ? bot : p[1] - bot.th, p[2]]), T = TILE[o.L], sk = o.skip || '';
     if (o.vis !== false && (o.lvl || 0) <= this.lvl) {
       if (!sk.includes('t')) this.topQuad(t, o.L, o);
@@ -126,7 +128,9 @@ export class Builder {
     const P = (s, l, dy = 0) => [x + dx * s + rx * l, Y(s) + dy, z + dz * s + rz * l], h = w / 2, th = o.th || .6;
     for (let i = 0; i + 1 < st.length; i++) {
       const a = st[i], b = st[i + 1], solid = o.base !== undefined && Math.min(Y(a), Y(b)) < (o.openAbove ?? 1e9);
-      const end = (i === 0 ? '' : '0') + (i + 2 === st.length ? '' : '2');
+      // inner joints need no wall, except where a solid piece meets an open one: there the drop is in plain sight
+      const isSolid = (k) => o.base !== undefined && Math.min(Y(st[k]), Y(st[k + 1])) < (o.openAbove ?? 1e9);
+      const end = (i === 0 || (solid && !isSolid(i - 1)) ? '' : '0') + (i + 2 === st.length || (solid && !isSolid(i + 1)) ? '' : '2');
       this.wedge([P(a, -h), P(a, h), P(b, h), P(b, -h)], solid ? o.base : { th }, { L: o.L ?? L.asphalt, sL: o.sL ?? L.concrete, t: o.t, sT: o.sT, skip: (o.skip || '') + (solid ? end + 'b' : end), env: o.env });
       if (!solid && o.joists !== false && (this.lvl || b - a > 1.6)) { // girders and cross ties, so a ramp seen from below is a structure and not a sheet
         const jt = { L: o.sL === L.wood ? L.wood : L.metal, t: o.sL === L.wood ? 0x9c8b72 : 0x87908b, env: o.env }, D = th + .13, sec = Math.max(1, Math.round((b - a) / 3)); for (const l of w > 9 ? [-h + .7, 0, h - .7] : [-h + .7, h - .7]) this.beam(P(a, l, -D), P(b, l, -D), .22, .3, jt);
@@ -270,6 +274,7 @@ export function makeMaterial(tex, bake, U, quality, { decal = false, foliage = f
   const m = new THREE.MeshStandardMaterial({ roughness: .8, metalness: 0 });
   if (decal) { m.transparent = true; m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4; }
   if (foliage) { m.alphaTest = .45; m.side = THREE.DoubleSide; }
+  else if (!decal) { m.side = THREE.DoubleSide; m.shadowSide = THREE.BackSide; } // nothing in the world is see-through from behind
   const B = !!tex.B, hi = quality !== 'low';
   m.defines = { ...(m.defines || {}), CITY: 1 };
   m.onBeforeCompile = s => {
@@ -294,7 +299,7 @@ export function makeMaterial(tex, bake, U, quality, { decal = false, foliage = f
       float hh(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       vec3 cN, cTn; float cRough, cGlass, cPud, cAO, cShine, cRef; vec3 cEm; vec4 cMap;`)
       .replace('#include <map_fragment>', `
-      int lay = int(vL.x + .5); cN = normalize(vWN); cEm = vec3(0.); cPud = 0.; cShine = 0.; cRef = 1.;
+      int lay = int(vL.x + .5); cN = normalize(vWN) * (gl_FrontFacing ? 1. : -1.); cEm = vec3(0.); cPud = 0.; cShine = 0.; cRef = 1.;
       bool pane = lay == ${L.glassA} || lay == ${L.shopA} || lay == ${L.shopB} || lay == ${L.factory} || (lay >= ${L.winBrick} && lay <= ${L.winStucco});
       vec2 fw0 = fwidth(vU); vec4 tx = texture(uA, vec3(vU, float(lay)), pane ? .6 + 2.2 * smoothstep(.10, .34, max(fw0.x, fw0.y)) : 0.); // glazing bars thinner than a pixel melt into the glass instead of crawling
       cMap = texture2D(uMap, (vWP.xz - uMC + cN.xz * .7 + uHW) / (2. * uHW));
