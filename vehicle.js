@@ -1,11 +1,11 @@
 // Vehicle: a custom ray-cast car on a rapier dynamic body, its damage state, networking and visuals.
 // Physics runs without a renderer: when ctx.scene is missing (or ctx.headless is set) no meshes are built.
 import * as THREE from 'three';
-import { GRAVITY, TEAM_COLOR, GROUPS, DRIVERS, clamp, lerp, damp } from './config.js?v=myamfccv';
-import { STYLES, PANELS, COM_H, MASS, panelCentres } from './vehicle-styles.js?v=myamfccv';
-import { buildCarMesh } from './vehicle-mesh.js?v=myamfccv';
-import { shapeOf } from './vehicle-body.js?v=myamfccv';
-import { packDecals, unpackDecals } from './decals.js?v=myamfccv';
+import { GRAVITY, TEAM_COLOR, GROUPS, DRIVERS, clamp, lerp, damp } from './config.js?v=myarc0hm';
+import { STYLES, PANELS, COM_H, MASS, panelCentres } from './vehicle-styles.js?v=myarc0hm';
+import { buildCarMesh } from './vehicle-mesh.js?v=myarc0hm';
+import { shapeOf } from './vehicle-body.js?v=myarc0hm';
+import { packDecals, unpackDecals } from './decals.js?v=myarc0hm';
 
 export { STYLES, buildCarMesh, PANELS, COM_H };
 
@@ -43,7 +43,7 @@ let nextId = 1;
 function pointVel(b, x, y, z) {
   const v = b.linvel(), w = b.angvel(), c = b.worldCom(), rx = x - c.x, ry = y - c.y, rz = z - c.z;
   const o = { x: v.x + w.y * rz - w.z * ry, y: v.y + w.z * rx - w.x * rz, z: v.z + w.x * ry - w.y * rx }, l = Math.hypot(o.x, o.y, o.z);
-  if (!Number.isFinite(l)) { o.x = o.y = o.z = 0; } else if (l > 25) { o.x *= 25 / l; o.y *= 25 / l; o.z *= 25 / l; }
+  if (!Number.isFinite(l)) { o.x = o.y = o.z = 0; } else if (l > 42) { o.x *= 42 / l; o.y *= 42 / l; o.z *= 42 / l; }
   return o;
 }
 
@@ -470,7 +470,7 @@ export class Vehicle {
       this._regenWait -= dt;
       if (this._regenWait <= 0) this.boostFuel = Math.min(1, this.boostFuel + dt * TUNE.boostRegen * (this.drifting ? 2.2 : wd === 0 ? 1.8 : 1));
     }
-    const power = 1 - 0.42 * dmg, top = TUNE.topSpeed * (1 - 0.3 * dmg);
+    const power = 1 - 0.42 * dmg, top = TUNE.topSpeed * (this.gearing || 1) * (1 - 0.3 * dmg);
     let drive = 0, brake = 0;
     this.reversing = false;
     if (!free) brake = 1;
@@ -483,7 +483,7 @@ export class Vehicle {
       else { this.reversing = true; drive = throttle * TUNE.reverseAccel * clamp(1 - Math.pow(clamp(-vF / TUNE.reverseTop, 0, 1), 2), 0, 1); }
     }
     if (this._shiftT > 0) { this._shiftT -= dt; if (drive > 0 && !this._boostOn) drive *= 0.35; }
-    if (this._boostOn && vF > -2) drive += TUNE.boostAccel * clamp(1.2 - Math.pow(clamp(vF / TUNE.boostTop, 0, 1.2), 6), 0, 1);
+    if (this._boostOn && vF > -2) drive += TUNE.boostAccel * clamp(1.2 - Math.pow(clamp(vF / (TUNE.boostTop * (this.gearing || 1)), 0, 1.2), 6), 0, 1);
     if (this.drifting && throttle > 0 && vF > 6) drive += 3.2;   // wheels spinning up: keeps long slides alive
     this.braking = brake > 0 && (vF > 0.5 || !free) && !dying;
     const handbrake = drift && !this.drifting && Math.abs(steer) < 0.2 ? 0.5 : (drift && throttle <= 0 ? 0.35 : 0);
@@ -612,7 +612,7 @@ export class Vehicle {
 
     if (this._pushV > 0) { // the reward for a landed flip, fed in over a third of a second
       const d = Math.min(this._pushV, this._pushRate * dt), G = this._gn, fg = F.dot(G), s = vF < -3 ? -1 : 1; this._pushV -= d;
-      if (avF < TUNE.boostTop - 1) { const b = MASS * d * s; jx += (F.x - G.x * fg) * b; jy += (F.y - G.y * fg) * b; jz += (F.z - G.z * fg) * b; }
+      if (avF < TUNE.boostTop * (this.gearing || 1) - 1) { const b = MASS * d * s; jx += (F.x - G.x * fg) * b; jy += (F.y - G.y * fg) * b; jz += (F.z - G.z * fg) * b; }
     }
     jy += GRAVITY * MASS * dt;
     if (jx || jy || jz) this.body.applyImpulse({ x: jx, y: jy, z: jz }, true);
@@ -1011,7 +1011,7 @@ this._applyGroups();
     const qa = []; let j = 0; for (let i = 0; i < 4; i++) qa.push(i === m ? big : c[j++]);
     const q = new THREE.Quaternion(qa[0], qa[1], qa[2], qa[3]); if (q.lengthSq() < 0.1) return false; q.normalize();
     const v = new THREE.Vector3(a[8], a[9], a[10]).divideScalar(20).clampLength(0, 80), w = new THREE.Vector3(a[11], a[12], a[13]).divideScalar(20).clampLength(0, 15);
-    const p = new THREE.Vector3(clamp(a[1] / 100, -1000, 1000), clamp(a[2] / 100, -200, 400), clamp(a[3] / 100, -1000, 1000));
+    const p = new THREE.Vector3(clamp(a[1] / 100, -5000, 5000), clamp(a[2] / 100, -200, 400), clamp(a[3] / 100, -5000, 5000));
     const s = { t: a[0] % TMOD, p, q, v, w, flags: a[14] & 4095, steer: clamp(a[15] / 50, -0.8, 0.8) };
     const B = this._buf, last = B[B.length - 1];
     let reset = !last;

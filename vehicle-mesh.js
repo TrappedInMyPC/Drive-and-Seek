@@ -1,13 +1,13 @@
 // Procedural car models. Every car is a set of curved surface patches with real shut lines between them, merged into one
 // geometry with per-vertex material data, so a whole body with trim, lamps and interior is a single draw call.
 import * as THREE from 'three';
-import { DRIVERS } from './config.js?v=myamfccv';
-import { STYLES, COM_H, PANELS } from './vehicle-styles.js?v=myamfccv';
-import { shapeOf, buildBody } from './vehicle-body.js?v=myamfccv';
-import { buildWheel, buildHub } from './vehicle-wheels.js?v=myamfccv';
-import { buildDriver } from './vehicle-drivers.js?v=myamfccv';
-import { takeLivery, dropLivery, blankDecals } from './vehicle-livery.js?v=myamfccv';
-import { bodyMaterial, glassMaterial, glowMaterial, shadowMaterial } from './vehicle-materials.js?v=myamfccv';
+import { DRIVERS } from './config.js?v=myarc0hm';
+import { STYLES, COM_H, PANELS } from './vehicle-styles.js?v=myarc0hm';
+import { shapeOf, buildBody } from './vehicle-body.js?v=myarc0hm';
+import { buildWheel, buildHub } from './vehicle-wheels.js?v=myarc0hm';
+import { buildDriver } from './vehicle-drivers.js?v=myarc0hm';
+import { takeLivery, dropLivery, blankDecals } from './vehicle-livery.js?v=myarc0hm';
+import { bodyMaterial, glassMaterial, glowMaterial, shadowMaterial } from './vehicle-materials.js?v=myarc0hm';
 
 const cache = new Map();
 function template(style, quality) {
@@ -73,7 +73,7 @@ class CarMesh {
   constructor({ style = 0, color = 0x1f6bff, quality = 'med', spot = false, driver = 0, decals = '' }) {
     const S = this.S = STYLES[style], t = template(style, quality); this.shape = shapeOf(style); this.quality = quality;
     const group = this.group = new THREE.Group();
-    this.u = { uPaint: { value: new THREE.Color(color) }, uHead: { value: 0 }, uTail: { value: 0 }, uBrake: { value: 0 }, uRev: { value: 0 }, uHeat: { value: 0 }, uGhost: { value: 0 }, uFresh: { value: 0 }, uChar: { value: 0 }, uEmber: { value: 0 }, uDecal: { value: blankDecals() }, uDcFlip: { value: new THREE.Vector2(0, 1) }, uDcOn: { value: new THREE.Vector3() } };
+    this.u = { uPaint: { value: new THREE.Color(color) }, uHead: { value: 0 }, uTail: { value: 0 }, uBrake: { value: 0 }, uRev: { value: 0 }, uHeat: { value: 0 }, uGhost: { value: 0 }, uFresh: { value: 0 }, uChar: { value: 0 }, uEmber: { value: 0 }, uDecal: { value: blankDecals() }, uDcOn: { value: new THREE.Vector4() } };
     this.sharp = spot;
     this.colorTo = new THREE.Color(color);
     this.matBody = bodyMaterial(this.u, quality); this.matGlass = glassMaterial(this.u, quality);
@@ -104,7 +104,7 @@ class CarMesh {
   /** Stickers, as a string from decals.js packDecals ('' = none). */
   setDecals(packed) {
     const next = takeLivery(this.style, packed, this.quality, this.sharp); dropLivery(this.livery); this.livery = next;
-    this.u.uDecal.value = next ? next.tex : blankDecals(); this.u.uDcFlip.value.set(next?.flip ? 1 : 0, next ? next.mid : 1); const l = next?.load; this.u.uDcOn.value.set(l?.bonnet ? 1 : 0, l?.roof ? 1 : 0, l?.boot ? 1 : 0);
+    this.u.uDecal.value = next ? next.tex : blankDecals(); const l = next?.load; this.u.uDcOn.value.set(l?.bonnet ? 1 : 0, l?.roof ? 1 : 0, l?.boot ? 1 : 0, l?.sides ? 1 : 0);
   }
   setColor(c) { this.colorTo.set(c); }
   /** Change who is driving (index into DRIVERS). */
@@ -178,7 +178,7 @@ class CarMesh {
 
   _charMat() { // blown-off panels stay black after the car itself has come back; same shader, so nothing to compile
     if (this.matChar) return this.matChar; const z = () => ({ value: 0 });
-    return (this.matChar = bodyMaterial({ uPaint: { value: this.u.uPaint.value.clone() }, uHead: z(), uTail: z(), uBrake: z(), uRev: z(), uHeat: z(), uFresh: z(), uChar: { value: 0.8 }, uEmber: { value: 0 }, uDecal: { value: blankDecals() }, uDcFlip: { value: new THREE.Vector2() }, uDcOn: { value: new THREE.Vector3() } }, this.quality));
+    return (this.matChar = bodyMaterial({ uPaint: { value: this.u.uPaint.value.clone() }, uHead: z(), uTail: z(), uBrake: z(), uRev: z(), uHeat: z(), uFresh: z(), uChar: { value: 0.8 }, uEmber: { value: 0 }, uDecal: { value: blankDecals() }, uDcOn: { value: new THREE.Vector4() } }, this.quality));
   }
 
   /** Turn the body into a burst, collapsed shell. The burning is driven by update(st.char). */

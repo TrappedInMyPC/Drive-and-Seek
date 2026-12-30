@@ -5,26 +5,28 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { H, GRAVITY, GROUPS, DRIVERS, clamp } from './config.js?v=myamfccv';
-import { buildCity } from './city.js?v=myamfccv';
-import { buildTrack } from './track.js?v=myamfccv';
-import { Vehicle, STYLES } from './vehicle.js?v=myamfccv';
-import { teach } from './p2p-room.js?v=myamfccv';
-import { Net, defaultsFor } from './net.js?v=myamfccv';
-import { Match } from './match.js?v=myamfccv';
-import { UI } from './ui.js?v=myamfccv';
-import { Input } from './input.js?v=myamfccv';
-import { Audio2 } from './audio.js?v=myamfccv';
-import { BotDriver } from './bots.js?v=myamfccv';
-import { FX, ChaseCam } from './fx.js?v=myamfccv';
-import { Pedestrians } from './peds.js?v=myamfccv';
-import { LensSplat } from './lens.js?v=myamfccv';
-import { packDecals, randomDecals } from './decals.js?v=myamfccv';
+import { H, GRAVITY, GROUPS, DRIVERS, clamp } from './config.js?v=myarc0hm';
+import { buildCity } from './city.js?v=myarc0hm';
+import { buildTrack } from './track.js?v=myarc0hm';
+import { Vehicle, STYLES } from './vehicle.js?v=myarc0hm';
+import { teach } from './p2p-room.js?v=myarc0hm';
+import { Net, defaultsFor } from './net.js?v=myarc0hm';
+import { Match } from './match.js?v=myarc0hm';
+import { UI } from './ui.js?v=myarc0hm';
+import { Input } from './input.js?v=myarc0hm';
+import { Audio2 } from './audio.js?v=myarc0hm';
+import { BotDriver } from './bots.js?v=myarc0hm';
+import { FX, ChaseCam } from './fx.js?v=myarc0hm';
+import { Pedestrians } from './peds.js?v=myarc0hm';
+import { LensSplat } from './lens.js?v=myarc0hm';
+import * as decalBook from './decals.js?v=myarc0hm';
+import { setCleanDrivers } from './vehicle-drivers.js?v=myarc0hm';
 
 const CITY_SEED = 7;
 const MAPS = {
   city: { name: 'City', build: buildCity, blurb: 'Alleys, tunnels, traffic and walls you can smash through. Hide, then outrun them.' },
-  fernandina: { name: 'Fernandina Beach', build: async (...a) => (await import('./fern.js?v=myamfccv')).buildFernandina(...a), blurb: 'Downtown on Amelia Island: Centre Street, the harbour and the old depot. City rules.' },
+  fernandina: { name: 'Fernandina Beach', build: async (...a) => (await import('./fern.js?v=myarc0hm')).buildFernandina(...a), blurb: 'Downtown on Amelia Island: Centre Street, the harbour and the old depot. City rules.' },
+  highway: { name: 'Ten Lane Highway', build: async (...a) => (await import('./hwy.js?v=myarc0hm')).buildHighway(...a), blurb: 'Ten lanes of traffic and no end to the road. Hiders get ten seconds. Weave, blend in, take an exit, do not get caught.' },
   speedway: { name: 'Speedway', build: buildTrack, blurb: 'No hiding, just outrun them. One touch or too much damage and you explode. No repairs.' },
 };
 const CAMERA_NAMES = { chase: 'Close behind', far: 'Far behind', cockpit: 'Driver’s seat', hood: 'Bonnet', bumper: 'Bumper' };
@@ -34,7 +36,7 @@ const isTouch = matchMedia('(pointer: coarse)').matches;
 
 // ---------- saved preferences ----------
 const prefs = {
-  quality: isTouch ? 'low' : 'high', volume: 0.8, invertPitch: false, touchSteer: 'stick', camera: 'chase', style: 0, driver: 0, decals: '', gore: 'red', lookSpeed: 1, invertLook: false, camShake: 1,
+  quality: isTouch ? 'low' : 'high', volume: 0.8, invertPitch: false, touchSteer: 'stick', camera: 'chase', style: 0, driver: 0, decals: '', gore: 'red', lookSpeed: 1, invertLook: false, camShake: 1, rude: true,
 };
 try { Object.assign(prefs, JSON.parse(localStorage.getItem('hs-prefs') || '{}')); } catch { /* storage off */ }
 const savePrefs = () => { try { localStorage.setItem('hs-prefs', JSON.stringify(prefs)); } catch { /* storage off */ } };
@@ -115,7 +117,7 @@ function spawnFor(row, i) {
   return list[(row.spawn ?? i) % list.length];
 }
 
-const decalsOf = (row) => (row.isBot ? packDecals(randomDecals(strHash(row.id + row.style))) : row.decals || '');
+const decalsOf = (row) => (row.isBot ? decalBook.packDecals(decalBook.randomDecals(strHash(row.id + row.style))) : row.decals || '');
 const strHash = (s) => [...String(s)].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0, 7);
 function addCar(row, i) {
   const isBot = !!row.isBot;
@@ -203,6 +205,7 @@ function syncRoster() {
     const team = row.team === 'red' ? 'red' : row.team === 'blue' ? 'blue' : 'grey';
     if (car.boom) return; // turns red when it leaves the garage again
     car.vehicle.mortal = car.vehicle.repairLocked = onSpeedway();
+    car.vehicle.gearing = mapId === 'highway' ? (team === 'red' ? 1.24 : 1.2) : 1;   // tall gears for the open road, a touch taller for the hunters
     car.vehicle.durability = onSpeedway() && car.isBot ? 1.8 : 1; // bots bump into more things than people do
     const art = decalsOf(row);
     if (car.art !== art) { car.art = art; car.vehicle.setDecals?.(art); }
@@ -417,7 +420,7 @@ onUI('spectate', ({ dir }) => cycleSpectate(dir || 1));
 onUI('settings', (s) => {
   const oldQ = prefs.quality;
   if (s.matchSettings) match.setSettings?.(s.matchSettings);
-  for (const k of ['quality', 'volume', 'invertPitch', 'touchSteer', 'camera', 'gore', 'lookSpeed', 'invertLook', 'camShake']) if (s[k] !== undefined) prefs[k] = s[k];
+  for (const k of ['quality', 'volume', 'invertPitch', 'touchSteer', 'camera', 'gore', 'lookSpeed', 'invertLook', 'camShake', 'rude']) if (s[k] !== undefined) prefs[k] = s[k];
   savePrefs(); applyPrefs();
   if (prefs.quality !== oldQ) ui.toast('Graphics change applies next time you open the game', 'info');
 });
@@ -437,6 +440,12 @@ function applyPrefs() {
   input.setOptions({ invertPitch: prefs.invertPitch, touchSteer: prefs.touchSteer, lookSpeed: prefs.lookSpeed, invertLook: prefs.invertLook });
   lens?.clear();
   if (fx) fx.gore = prefs.gore;
+  const clean = prefs.rude === false;
+  if (clean !== applyPrefs.clean) {
+    applyPrefs.clean = clean;
+    decalBook.setClean?.(clean); setCleanDrivers(clean);
+    ui.setDrivers?.(DRIVERS.map((d) => (clean && d.clean) || d), prefs.driver);
+  }
   if (cam) { cam.shakeAmount = prefs.camShake; if (cam.mode !== 'orbit') cam.setMode(prefs.camera); }
 }
 
@@ -688,6 +697,13 @@ function placeCamera(dt, pad) {
   return null;
 }
 
+// The whole loop as one line, for the strip beside the map: where along the lap everyone known is, 0..1 ahead of us.
+function lapView(blips, p) {
+  if (!city.lap) return null;
+  const { LEN, locate } = city.lap, my = locate(p.x, p.z).s;
+  for (const b of blips) { const d = ((locate(b.x, b.z).s - my) % LEN + LEN) % LEN; b.ahead = d > LEN / 2 ? d - LEN : d; }
+  return { len: LEN, s: my };
+}
 const pings = new Map(), PING_MS = 9000;   // id -> last place an unseen car honked
 function hud(subject) {
   const st = match.state, row = myRow(), v = subject?.vehicle;
@@ -717,9 +733,9 @@ function hud(subject) {
     hidersLeft: blue, hidersTotal: hud.total, seekers: red, area: city.areaName(p.x, p.z, p.y),
     map: mapId, noRepair: v.repairLocked, mortal: v.mortal,
     airTime: v.grounded ? 0 : v.airTime, drifting: v.drifting,
-    blindfold: st.phase === 'hide' && row?.team === 'red',
+    blindfold: st.phase === 'hide' && row?.team === 'red' && mapId !== 'highway',   // there they watch the others pull away
     spectating: subject !== me || me?.ghost ? st.roster.find((r) => r.id === subject.id)?.name || 'Driver' : null,
-    minimap: { canvas: city.minimap, half: city.half, me: { x: p.x, z: p.z, yaw: yawOf(v) }, blips }, feed: st.feed,
+    minimap: { canvas: city.minimap, half: city.half, span: city.lap ? 260 : 78, lap: lapView(blips, p), me: { x: p.x, z: p.z, yaw: yawOf(v) }, blips }, feed: st.feed,
   });
 }
 const eul = new THREE.Euler();
@@ -753,6 +769,21 @@ async function buildMap(id, onProgress) {
     fx.burst('dust', e.point, [0, 1, 0], e.collapse ? 1 : 0.7);
     if (!e.collapse) fx.burst(e.kind === 'shop' ? 'glass' : 'debris', e.point, [0, 1, 0], e.power ?? 1);
     if (cam.vehicle && cam.vehicle.position.distanceTo(tmp.set(...e.point)) < 40) cam.shake(e.collapse ? 0.6 : 0.35);
+  });
+  let nearAt = 0, nearRun = 0;
+  map.onNearMiss?.((e) => {                       // shaving past traffic pays back a little boost
+    const me = cars.get(meId());
+    if (!me || e.vehicle !== me.vehicle || match.state.phase === 'over') return;
+    const t = performance.now(); nearRun = t - nearAt < 3500 ? nearRun + 1 : 1; nearAt = t;
+    me.vehicle.boostFuel = Math.min(1, (me.vehicle.boostFuel || 0) + 0.07);
+    ui.trick?.(nearRun > 1 ? `Near miss x${nearRun}. Boost!` : 'Near miss. Boost!');
+    audio.play('launch', { pos: me.vehicle.position.toArray(), power: 0.5 });
+  });
+  map.traffic?.onCrash?.((e) => {
+    const p = clamp(e.power ?? 0.6, 0.1, 1);
+    audio.play('impact', { pos: e.point, power: p });
+    fx.burst('sparks', e.point, [0, 1, 0], p);
+    if (p > 0.4) fx.burst('debris', e.point, [0, 1, 0], p);
   });
   mapId = id; city = map;
   applyPrefs();
@@ -796,7 +827,7 @@ async function boot() {
   eventQueue = new RAPIER.EventQueue(true);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(60, 1, 0.15, 900);
-  ctx = { scene, camera, renderer: makeRenderer(), physics, RAPIER, quality: prefs.quality, events: new EventTarget() };
+  ctx = { scene, camera, renderer: makeRenderer(), physics, RAPIER, quality: prefs.quality, events: new EventTarget(), cars: () => [...cars.values()].map((c) => c.vehicle) };
   ui.setLoading(0.25, 'Building the city'); await paint();
   lens = new LensSplat(document.getElementById('lens') || document.body);
   await buildMap('city', (p) => ui.setLoading(0.25 + p * 0.6, 'Building the city'));
@@ -809,7 +840,7 @@ async function boot() {
   ui.setLoading(1, 'Ready');
   refreshNet();
   ui.setStyles?.(STYLES, prefs.style);
-  ui.setDrivers?.(DRIVERS, prefs.driver);
+  ui.setDrivers?.(DRIVERS.map((d) => (prefs.rude === false && d.clean) || d), prefs.driver);
   ui.setPrefs?.(prefs);
   audio.preload?.(prefs.style);
   ui.setMaps?.(Object.entries(MAPS).map(([id, m]) => ({ id, name: m.name, blurb: m.blurb, preview: null })));

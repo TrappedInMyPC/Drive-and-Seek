@@ -11,16 +11,16 @@
 //
 // On the speedway every round is played as mode 'blowout': no hiding time, and a blue car that is
 // touched by a red one or wrecked blows up and comes back red in the garage.
-import { cleanSettings, botIndex, MAX_BOTS } from './net.js?v=myamfccv';
-import { DEFAULT_SETTINGS, CAR_COUNT, DRIVERS } from './config.js?v=myamfccv';
+import { cleanSettings, botIndex, MAX_BOTS } from './net.js?v=myarc0hm';
+import { DEFAULT_SETTINGS, CAR_COUNT, DRIVERS } from './config.js?v=myarc0hm';
 
 export const PHASES = ['lobby', 'hide', 'seek', 'over'];
 export const TAG_RANGE = 9;
 export const OVER_TIME = 10;
-export const PULSE_EVERY = 40;
+export const PULSE_EVERY = 40, PULSE_ROAD = 20;   // seconds; the highway is long, so horns sound twice as often
 export const LOAD_WAIT = 6;     // seconds a start waits for everybody's map
 const MODES = ['infection', 'classic', 'blowout'];
-const TOWNS = ['city', 'fernandina'];  // maps played by the hide and seek rules
+const TOWNS = ['city', 'fernandina', 'highway'];  // maps played by the hide and seek rules
 const GARAGE = 14;              // spawns of each side on the speedway
 export const MAX_BREAKS = 320;  // walls broken per round; later ones do not count for anybody
 export const BREAK_IDS = 4000;  // wall ids are 0 .. BREAK_IDS - 1
@@ -86,7 +86,7 @@ export function decodeState(a) {
   const n = a.slice(1, 11);
   if (!n.every((v) => Number.isInteger(v) && v >= 0 && v <= 2 ** 40)) return null;
   const [seq, phase, round, rounds, uid, msLeft, length, mode, winner, base] = n;
-  if (phase > 3 || round > 99 || rounds > 99 || length > 3600 || msLeft > 3600e3 || mode > 5 || winner > 2 || base > 7200e3) return null;
+  if (phase > 3 || round > 99 || rounds > 99 || length > 3600 || msLeft > 3600e3 || mode >= 3 * TOWNS.length || winner > 2 || base > 7200e3) return null;
   const broken = decodeBreaks(a[12]);
   if (!broken) return null;
   const entries = new Map();
@@ -710,8 +710,8 @@ export class Match extends EventTarget {
   _pulse() {
     const s = this.state;
     if (s.phase !== 'seek' || !s.settings.pulse) { this.pulseActive = false; return; }
-    const t = this._elapsed(), n = Math.floor(t / PULSE_EVERY);
-    this.pulseActive = n >= 1 && t - n * PULSE_EVERY < PULSE_LENGTH;
+    const every = s.settings.map === 'highway' ? PULSE_ROAD : PULSE_EVERY, t = this._elapsed(), n = Math.floor(t / every);
+    this.pulseActive = n >= 1 && t - n * every < PULSE_LENGTH;
     if (n > this._pulses && this.pulseActive) this._emit('pulse', { n });
     this._pulses = Math.max(this._pulses, n);
   }

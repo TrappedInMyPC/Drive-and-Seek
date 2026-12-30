@@ -1,7 +1,7 @@
 // Menus and HUD. All DOM is built here inside `root`; text from other players only ever goes through textContent.
-import { DEFAULT_SETTINGS, clamp } from './config.js?v=myamfccv';
-import { FACES } from './driver-icons.js?v=myamfccv'; // head and shoulders, one per driver
-import * as DECALS from './decals.js?v=myamfccv';
+import { DEFAULT_SETTINGS, DRIVERS, clamp } from './config.js?v=myarc0hm';
+import { FACES } from './driver-icons.js?v=myarc0hm'; // head and shoulders, one per driver
+import * as DECALS from './decals.js?v=myarc0hm';
 
 
 // ---- small DOM helpers ----
@@ -33,7 +33,7 @@ const ICON = {
   camera: () => svg('0 0 24 24', '<path d="M3 7h12v10H3zM15 11l6-3v8l-6-3z"/>', 'line'),
   lights: () => svg('0 0 24 24', '<path d="M12 5h-1a7 7 0 0 0 0 14h1zM16 7h5M16 12h5M16 17h5"/>', 'line'),
   // car from above, nose up; .z1 to .z5 give way one after another as damage rises
-  top: () => svg('0 0 40 72', `<path class="z2" d="M7 13C8 5 13 2 20 2s12 3 13 11l.6 9H6.4z"/><path class="z3" d="M6 24h5v21H6zM34 24h-5v21h5z"/><path class="z5" d="M12.5 25h15l-1.5 21H14z"/><path class="z1" d="M6.3 47h27.400l-.7 14c-.4 6-3 9-13 9S7.4 67 7 61z"/><path class="z4" d="M2.5 24.5 5 23.500v5l-2.5-.6zM37.5 24.5 35 23.500v5l2.500-.6z"/><path class="z2 cut" d="M10 8l5-2.5M30 8l-5-2.5"/>`, 'car-top'),
+  top: () => svg('0 0 40 72', `<path class="z2" d="M7 13C8 5 13 2 20 2s12 3 13 11l.6 9H6.4z"/><path class="z3" d="M6 24h5v21H6zM34 24h-5v21h5z"/><path class="z5" d="M12.5 25h15l-1.5 21H14z"/><path class="z1" d="M6.3 47h27.4l-.7 14c-.4 6-3 9-13 9S7.4 67 7 61z"/><path class="z4" d="M2.5 24.5 5 23.5v5l-2.5-.6zM37.5 24.5 35 23.5v5l2.500-.6z"/><path class="z2 cut" d="M10 8l5-2.5M30 8l-5-2.5"/>`, 'car-top'),
 };
 const SIDES = [ // side profiles, nose right: [body, wheel x front/rear, radius, glass]
   ['M4 38c0-7 4-9 14-11l16-3C44 15 54 11 70 11c18 0 27 5 37 13 12 1 21 4 23 11 .6 3 0 6-3 7H8c-3 0-4-1-4-4z', 106, 31, 10, 'M48 23c7-6 13-8 21-8v9zM73 15c11 0 18 3 25 9H73z'],
@@ -57,8 +57,7 @@ const STYLE_LIST = [
 const styleOf = v => (Number.isInteger(v) && v >= 0 && v < STYLE_LIST.length ? v : 0);
 const side = i => { const [d, f, r, w, glass] = SIDES[styleOf(i)]; return svg('0 0 136 54', `<path d="${d}"/>${glass && `<path class="glass" d="${glass}"/>`}<circle cx="${r}" cy="42" r="${w}"/><circle cx="${f}" cy="42" r="${w}"/>`, 'car-side'); };
 
-const DRIVER_NAMES = ['Bolt', 'Dolores', 'Sir Crumb', 'Moss', 'Biscuit', 'Captain Kelp', 'Nana Turbo', 'Gherkin'];
-const DRIVER_TAGS = ['A worried toaster', 'A pigeon with her curlers in', 'A croissant of noble birth', 'A sleepy blob from the swamp', 'A raccoon on roadworks duty', 'A lobster far from the sea', 'All perm, no brakes', 'A gherkin who has seen things'];
+const DRIVER_NAMES = DRIVERS.map(d => d.name), DRIVER_TAGS = DRIVERS.map(d => d.blurb || '');
 const NO_FACE = '<path fill="#8494a1" d="M8 64c1-14 10-19 24-19s23 5 24 19z"/><circle cx="32" cy="27" r="16" fill="#8494a1"/>';
 const driverOf = v => (Number.isInteger(v) && v >= 0 && v < 64 ? v : 0);
 const face = i => svg('0 0 64 64', FACES[driverOf(i)] || NO_FACE, 'face');
@@ -80,16 +79,20 @@ const logoSvg = (id, wide) => {
 const MAP_ART = {
   city: () => svg('0 0 160 90', '<path fill="#53616d" d="M0 0h160v90H0z"/><path fill="#33566b" d="M0 58c40-8 60 10 98 2s42-14 62-10v18c-22-4-34 6-62 12S36 68 0 78z"/><path fill="#8b7a68" d="M8 6h24v18H8zM42 6h16v18H42zM112 6h16v28h-16zM8 34h24v16H8zM140 24h16v18h-16z"/><path fill="#a59a8a" d="M68 6h34v14H68zM42 34h34v14H42zM138 6h18v10h-18zM86 30h16v18H86zM112 76h34v12h-34zM12 82h34v8H12zM60 76h20v12H60z"/><path stroke="#f6f3ea" stroke-width="7" d="M107 44v32"/><path stroke="#ffc928" stroke-width="2" stroke-dasharray="4 3" d="M107 0v90M0 29h160"/>'),
   speedway: () => svg('0 0 160 90', '<path fill="#5d6b4c" d="M0 0h160v90H0z"/><rect x="13" y="10" width="134" height="70" rx="35" fill="none" stroke="#39434d" stroke-width="16"/><rect x="13" y="10" width="134" height="70" rx="35" fill="none" stroke="#f6f3ea" stroke-width="1.5" stroke-dasharray="6 5"/><path d="M60 72 74 18M100 72 86 18" fill="none" stroke="#ffc928" stroke-width="3" stroke-dasharray="6 4"/><path fill="#a59a8a" d="M112 38h20v14h-20z"/><path stroke="#fff" stroke-width="3" d="M46 3v14"/>'),
+  // five of the lanes at dusk, running into the hillside
+  highway: () => svg('0 0 160 90', '<path fill="#4c4f78" d="M0 0h160v90H0z"/><path fill="#e08f63" d="M0 26h160v18H0z"/><path fill="#f3bd6d" d="M0 36h160v8H0z"/><path fill="#2c3140" d="M0 44 26 30l22 9 34-27 30 19 20-6 28 17v48H0z"/><path fill="#3a4049" d="M66 44h28l74 46H-8z"/><path fill="#14181f" d="M64 45V36c0-19 32-19 32 0v9z"/><path fill="none" stroke="#ffc928" stroke-width="2" d="M64 45V36c0-19 32-19 32 0v9"/><g stroke="#f6f3ea" stroke-width="1.6" stroke-dasharray="3 4 5 5 8 7 12 9"><path d="M71.6 46 22 90M77.2 46 60 90M82.8 46l17.2 44M88.4 46l49.6 44"/></g><path fill="#1f6bff" d="M69 66h12l2 9H66z"/><path fill="#c9ccd0" d="M93 56h7l3 6H93z"/><path fill="#8d6f56" d="M108 68h15l6 13h-18z"/><path fill="#ff5a4a" d="M66 75h3v2h-3zM80 75h3v2h-3zM93 62h2v1.5h-2zM101 62h2v1.5h-2zM111 81h3v2h-3zM126 81h3v2h-3z"/>'),
   // river and marina to the west, tidy blocks, Centre Street with its trees and the courthouse spire
-  fernandina: () => svg('0 0 160 90', '<path fill="#c9b78f" d="M0 0h160v90H0z"/><path fill="#4d8794" d="M0 0h38l3 26-4 20 5 18-3 26H0z"/><path stroke="#e9dfc6" stroke-width="2.6" d="M40 32H14M40 58H10M20 32v-9M28 32v-9M18 58v10M27 58v10"/><path fill="#f6f3ea" d="M9 41l12-1-3 5h-7zM6 74l11-1-3 5H8z"/><path fill="#8a5a45" d="M54 5h16v13H54zM54 52h9v11h-9zM65 52h12v11H65zM80 26h9v11h-9zM116 52h18v11h-18zM140 27h14v10h-14z"/><path fill="#b9785a" d="M54 26h10v11H54zM66 26h11v11H66zM86 5h20v13H86zM84 52h11v11H84zM98 52h10v11H98zM118 5h12v13h-12zM138 5h16v13h-16zM54 72h22v13H54zM116 72h16v13h-16z"/><path fill="#ece2cc" d="M92 26h12v11H92zM86 72h18v13H86zM140 52h14v11h-14zM140 72h14v13h-14z"/><path stroke="#59626a" stroke-width="6" d="M44 44.500h116"/><path stroke="#59626a" stroke-width="3.5" d="M44 22h116M44 67.500h116M81 0v90M112 0v90M136 0v90"/><path stroke="#33383d" stroke-width="2.5" stroke-dasharray="1.5 1.5" d="M47 0v90"/><g fill="#5f7d43"><circle cx="58" cy="40.5" r="3"/><circle cx="72" cy="49" r="3"/><circle cx="90" cy="40.5" r="3"/><circle cx="104" cy="49" r="3"/><circle cx="131" cy="40.5" r="3"/><circle cx="146" cy="49" r="3"/><circle cx="60" cy="21" r="3"/><circle cx="96" cy="68" r="3"/></g><path fill="#9c3f33" d="M116 26h16v12h-16z"/><path fill="#f6f3ea" d="M121 21h6v10h-6z"/><path fill="#5b6670" d="M124 6l4 15h-8z"/>'),
+  fernandina: () => svg('0 0 160 90', '<path fill="#c9b78f" d="M0 0h160v90H0z"/><path fill="#4d8794" d="M0 0h38l3 26-4 20 5 18-3 26H0z"/><path stroke="#e9dfc6" stroke-width="2.6" d="M40 32H14M40 58H10M20 32v-9M28 32v-9M18 58v10M27 58v10"/><path fill="#f6f3ea" d="M9 41l12-1-3 5h-7zM6 74l11-1-3 5H8z"/><path fill="#8a5a45" d="M54 5h16v13H54zM54 52h9v11h-9zM65 52h12v11H65zM80 26h9v11h-9zM116 52h18v11h-18zM140 27h14v10h-14z"/><path fill="#b9785a" d="M54 26h10v11H54zM66 26h11v11H66zM86 5h20v13H86zM84 52h11v11H84zM98 52h10v11H98zM118 5h12v13h-12zM138 5h16v13h-16zM54 72h22v13H54zM116 72h16v13h-16z"/><path fill="#ece2cc" d="M92 26h12v11H92zM86 72h18v13H86zM140 52h14v11h-14zM140 72h14v13h-14z"/><path stroke="#59626a" stroke-width="6" d="M44 44.5h116"/><path stroke="#59626a" stroke-width="3.5" d="M44 22h116M44 67.5h116M81 0v90M112 0v90M136 0v90"/><path stroke="#33383d" stroke-width="2.5" stroke-dasharray="1.5 1.5" d="M47 0v90"/><g fill="#5f7d43"><circle cx="58" cy="40.5" r="3"/><circle cx="72" cy="49" r="3"/><circle cx="90" cy="40.5" r="3"/><circle cx="104" cy="49" r="3"/><circle cx="131" cy="40.5" r="3"/><circle cx="146" cy="49" r="3"/><circle cx="60" cy="21" r="3"/><circle cx="96" cy="68" r="3"/></g><path fill="#9c3f33" d="M116 26h16v12h-16z"/><path fill="#f6f3ea" d="M121 21h6v10h-6z"/><path fill="#5b6670" d="M124 6l4 15h-8z"/>'),
 };
 const MAPS = [
   { id: 'city', name: 'City', blurb: 'Hide in alleys, tunnels and garages until time runs out.' },
   { id: 'speedway', name: 'Speedway', blurb: 'No hiding, just outrun them. One touch or too much damage and you explode. No repairs for anyone.' },
   { id: 'fernandina', name: 'Fernandina Beach', blurb: 'Old Florida harbour town. Hide behind the Centre Street shops, down on the docks or in a porch-lined back street.', credit: 'Street layout © OpenStreetMap contributors', link: 'https://www.openstreetmap.org/copyright' },
+  { id: 'highway', name: 'Ten Lane Highway', blurb: 'One endless road, ten lanes of traffic and ten seconds’ head start. Weave, blend in or take an exit.' },
 ];
 const mapOf = s => (typeof s?.map === 'string' && s.map ? s.map : 'city');
 const mapArt = id => { const s = (MAP_ART[id] || MAP_ART.city)(); s.setAttribute('preserveAspectRatio', 'xMidYMid slice'); return s; };
+const USUAL = { seek: { speedway: 180, highway: 300 }, hide: { highway: 10 } }, usual = (kind, map, city) => USUAL[kind][map] ?? city; // each map's own lengths
 const CITY_ONLY = ['mode', 'hideTime', 'pulse'];
 const ruleKey = s => JSON.stringify([mapOf(s), s.mode, s.hideTime, s.seekTime, s.seekers, s.bots, s.rounds, s.pulse]);
 
@@ -100,7 +103,7 @@ const FIELDS = [ // round rules, shared by create, solo and lobby
   { key: 'seekers', label: 'Seekers', min: 0, max: 6, step: 1, show: v => v || 'Auto' },
   { key: 'bots', label: 'Bots', min: 0, max: 11, step: 1, show: v => v || 'None' },
   { key: 'rounds', label: 'Rounds', min: 1, max: 10, step: 1, show: String },
-  { key: 'pulse', label: 'Hiders honk every 40 s', bool: true },
+  { key: 'pulse', label: 'Hiders honk every 40 s', highway: 'Hiders honk every 20 s', bool: true },
 ];
 const MODE = { infection: 'Caught hiders seek', classic: 'Caught hiders are out' };
 
@@ -112,9 +115,9 @@ export class UI extends EventTarget {
     super();
     this.root = root; root.classList.add('ui');
     this.screen = null; this.stack = []; this.net = { status: null, lobbies: [], name: '' };
-    this.lobby = null; this.ready = false; this.style = 0; this.driver = 0; this.driverNames = DRIVER_NAMES; this.driverTags = DRIVER_TAGS; this.loadout = {}; this.decalSlot = 'bonnet'; this.decalCat = ''; this.decalColor = 0; this.styles = STYLE_LIST;
+    this.lobby = null; this.ready = false; this.style = 0; this.driver = 0; this.driverNames = DRIVER_NAMES; this.driverTags = DRIVER_TAGS; this.loadout = {}; this.decalSlot = 'bonnet'; this.decalCat = '*'; this.decalColor = 0; this.decalTop = false; this.styles = STYLE_LIST;
     let phone = false; try { phone = matchMedia('(pointer: coarse)').matches; } catch { /* old browser */ }
-    this.prefs = load('hs-prefs', { quality: phone ? 'low' : 'high', volume: 0.8, invertPitch: false, touchSteer: 'stick', camera: 'chase', gore: 'red', lookSpeed: 1, invertLook: false, camShake: 1 });
+    this.prefs = load('hs-prefs', { quality: phone ? 'low' : 'high', volume: 0.8, invertPitch: false, touchSteer: 'stick', camera: 'chase', gore: 'red', rude: true, lookSpeed: 1, invertLook: false, camShake: 1 });
     this.maps = MAPS; this.unstuck = { ready: true, left: 0 };
     this.soloRules = load('hs-solo', { ...DEFAULT_SETTINGS, bots: 5 });
     this.newLobby = load('hs-lobby', { isPublic: true, max: 8 });
@@ -344,13 +347,14 @@ export class UI extends EventTarget {
   _fillRules(form, values, onchange, editable, skip) {
     const map = mapOf(values);
     form.replaceChildren(this._mapPick(map, editable ? id => {
-      values.map = id; // each map has its own usual length, unless the host picked another
-      if (id === 'speedway' && values.seekTime === 240) values.seekTime = 180; else if (id !== 'speedway' && values.seekTime === 180) values.seekTime = 240;
+      values.map = id; // move to the new map's usual lengths, unless the host picked their own
+      if (values.seekTime === usual('seek', map, 240)) values.seekTime = usual('seek', id, 240);
+      if (values.hideTime === usual('hide', map, 25)) values.hideTime = usual('hide', id, 25);
       this._fillRules(form, values, onchange, editable, skip); form.querySelector('[aria-checked=true]')?.focus({ preventScroll: true }); this._more();
       onchange({ ...values }, 'map');
     } : null), h('p.hint', { textContent: this._map1(map).blurb }), ...(this._map1(map).credit ? [this._mapCredit(this._map1(map))] : []));
     for (const f0 of FIELDS) {
-      const f = map === 'speedway' && f0.speedway ? { ...f0, label: f0.speedway } : f0;
+      const f = f0[map] ? { ...f0, label: f0[map] } : f0;
       if (skip.includes(f.key) || map === 'speedway' && CITY_ONLY.includes(f.key)) continue;
       const label = h('span', { textContent: f.label });
       const put = v => { values[f.key] = v; onchange({ ...values }, f.key); };
@@ -497,8 +501,8 @@ export class UI extends EventTarget {
       board.firstChild.dataset.tab = tab; about.hidden = tab === 'decals';
       if (tab === 'decals') holder.replaceChildren(this._decals()); else holder.replaceChildren(this._pick(tab === 'car', about));
       body.scrollTop = 0; if (board.isConnected) this._more();
-      requestAnimationFrame(() => holder.querySelector('.pick [aria-checked=true],.dgrid [aria-checked=true]')?.scrollIntoView({ block: 'nearest' }));
-      if (tab === 'decals') this._emit('decalslot', { slot: this.decalSlot }); else if (was === 'decals') this._emit('decalslot', { slot: null });
+      requestAnimationFrame(() => holder.querySelector('.pick [aria-checked=true],.dgrid [aria-pressed=true]')?.scrollIntoView({ block: 'nearest' }));
+      if (tab === 'decals') this._emit('decalslot', { slot: this.decalCat === '*' ? null : this.decalSlot }); else if (was === 'decals') this._emit('decalslot', { slot: null });
     };
     const tab = ['car', 'driver', 'decals'].includes(this._garageTab) ? this._garageTab : 'car'; this._garageTab = tab;
     board.querySelector('header').append(this._segment('Choose', [['car', 'Car'], ['driver', 'Driver'], ['decals', 'Decals']], tab, fill));
@@ -514,45 +518,87 @@ export class UI extends EventTarget {
     say(now); return pick;
   }
 
-  // Decals: pick a panel, pick a sticker, pick its colour. The car itself is the preview.
+  // Decals. Full liveries dress the whole car in one tap. Otherwise pick a panel, then what goes on it: each panel holds a
+  // base (stripes, a pattern or a badge) and one badge or number on top. The car itself is the preview.
   _decals() {
-    const { DECALS: all, DECAL_CATS: cats, SLOTS: slots, DECAL_COLORS: colors } = DECALS, by = new Map(all.map(d => [d.id, d]));
+    const { DECALS: all, DECAL_CATS: cats, SLOTS: slots, DECAL_COLORS: colors, LIVERIES: looks = [], NUMBER_STYLES: styles = [], numberId, numberOf = () => null } = DECALS;
+    const by = new Map(all.map(d => [d.id, d])), ok = d => this.prefs.rude !== false || !d.rude, LOOKS = '*';
     if (!slots.some(s => s.key === this.decalSlot)) this.decalSlot = slots[0].key;
+    const shown = all.filter(d => !d.hidden && ok(d)), tabs = [...(looks.length ? [LOOKS] : []), ...cats.filter(c => shown.some(d => d.cat === c) || (c === 'Numbers' && styles.length)), ''];
+    if (!tabs.includes(this.decalCat)) this.decalCat = tabs[0];
     const here = () => this.loadout[this.decalSlot] || null, tidy = v => clamp(num(v) | 0, 0, colors.length - 1);
-    if (here()) this.decalColor = tidy(here().color);
+    // which of the panel's two layers the colours apply to
+    const layer = () => { const e = here(); return !e ? null : e.over && this.decalTop ? e.over : e; };
+    const same = () => { const l = layer(); if (l && by.get(l.id)?.tint) this.decalColor = tidy(l.color); };
+    this.decalTop = !!here()?.over; same();
 
     const slotRow = h('div.dslots', { role: 'radiogroup', 'aria-label': 'Panel' }), catRow = h('div.dcats', { role: 'radiogroup', 'aria-label': 'Kind of decal' });
-    const grid = h('div.dgrid', { role: 'radiogroup', 'aria-label': 'Decals' }), name = h('b'), inks = h('div.dinks', { role: 'radiogroup', 'aria-label': 'Colour' }), foot = h('div.dfoot', null, name, inks);
-    // thumbnails are drawn as they scroll into view
-    const paint = c => { c.__todo = false; const d = by.get(c.__id), g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); try { DECALS.drawDecal(g, d.id, d.tint ? this.decalColor : 0, c.width); } catch { /* leave it blank */ } };
+    const grid = h('div.dgrid', { role: 'group', 'aria-label': 'Decals' }), layers = h('div.dlayers', { role: 'radiogroup', 'aria-label': 'What to recolour' }), name = h('b'), inks = h('div.dinks', { role: 'radiogroup', 'aria-label': 'Colour' }), foot = h('div.dfoot', null, layers, name, inks);
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    const draw = (c, id, color) => { const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); try { DECALS.drawDecal(g, id, by.get(id)?.tint ? color : 0, c.width); } catch { /* leave it blank */ } };
+    // pictures are drawn as they scroll into view
+    const paint = c => { c.__todo = false; if (c.__look) { const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); try { DECALS.drawLivery(g, c.__look.loadout, c.width, c.height, '#1f5fd6'); } catch { /* leave it blank */ } } else draw(c, c.__id, this.decalColor); };
     let look = null; try { look = new IntersectionObserver(es => { for (const e of es) { e.target.__seen = e.isIntersecting; if (e.isIntersecting && e.target.__todo) paint(e.target); } }, { root: grid, rootMargin: '80px' }); } catch { /* draw at once */ }
-    const px = Math.round(58 * Math.min(devicePixelRatio || 1, 2));
+    const queue = c => { c.__todo = true; if (look) look.observe(c); else paint(c); return c; };
 
-    const change = (why) => { this._packed = DECALS.packDecals(this.loadout) || ''; sync(why); this._emit('decals', { decals: this._packed }); };
-    const put = id => { this.loadout = { ...this.loadout, [this.decalSlot]: id == null ? null : { id, color: this.decalColor } }; change(); };
-    const sync = why => {
-      const now = here(), d = now && by.get(now.id);
-      for (const b of slotRow.children) { b.setAttribute('aria-checked', String(b.__k === this.decalSlot)); b.classList.toggle('used', !!this.loadout[b.__k]); }
-      for (const b of grid.children) if (b.getAttribute('role') === 'radio') b.setAttribute('aria-checked', String(b.__id === (d ? d.id : null)));
-      this._text(name, d ? d.name : 'Nothing here yet'); inks.hidden = !d?.tint;
-      for (const b of inks.children) b.setAttribute('aria-checked', String(b.__i === this.decalColor));
-      if (why === 'ink') for (const c of grid.querySelectorAll('canvas')) if (by.get(c.__id).tint) { c.__todo = true; if (c.__seen || !look) paint(c); }
+    const change = why => { this._packed = DECALS.packDecals(this.loadout) || ''; sync(why); this._emit('decals', { decals: this._packed }); };
+    const set = e => { this.loadout = { ...this.loadout, [this.decalSlot]: e }; };
+    const put = id => {
+      if (id == null) { set(null); this.decalTop = false; change(); return; }
+      const e = here(), badge = by.get(id).kind === 'badge', isBadge = e && by.get(e.id)?.kind === 'badge', fresh = { id, color: this.decalColor };
+      if (e?.over?.id === id) { set({ ...e, over: null }); this.decalTop = false; } // a second tap takes it off again
+      else if (e?.id === id) { set(e.over ? { ...e.over, over: null } : null); this.decalTop = false; } else if (badge) { const base = e && !isBadge; set(base ? { ...e, over: fresh } : { ...fresh, over: null }); this.decalTop = !!base; } else { set({ ...fresh, over: isBadge ? { id: e.id, color: e.color } : e?.over || null }); this.decalTop = false; }
+      change();
     };
-    const tile = (text, icon, onclick, radio) => { const b = h('button.act', { role: radio ? 'radio' : null, onclick }, svg('0 0 24 24', icon, 'line'), h('span', { textContent: text })); b.__id = radio ? null : undefined; return b; };
+    const sync = why => {
+      const e = here(), l = layer(), d = l && by.get(l.id), on = new Set(e ? [e.id, e.over?.id] : []);
+      for (const b of slotRow.children) { b.setAttribute('aria-checked', String(b.__k === this.decalSlot && this.decalCat !== LOOKS)); b.classList.toggle('used', !!this.loadout[b.__k]); }
+      for (const b of grid.querySelectorAll('button')) if (b.__look) b.setAttribute('aria-pressed', String(b.__pack === this._packed)); else if (b.__id !== undefined) { b.setAttribute('aria-pressed', String(b.__id === null ? !e : on.has(b.__id))); }
+      const whole = this.decalCat === LOOKS; foot.hidden = whole; if (whole) return;
+      this._text(name, d ? d.name : 'Nothing here yet'); inks.hidden = !d?.tint;
+      const two = e?.over ? [[e, false], [e.over, true]] : [];
+      layers.replaceChildren(...two.map(([q, up]) => { const c = h('canvas', { width: 76, height: 76 }), n = by.get(q.id)?.name || 'decal'; draw(c, q.id, q.color); return h('button', { role: 'radio', 'aria-checked': String(up === !!this.decalTop), title: n, 'aria-label': `Recolour ${n}`, onclick: () => { this.decalTop = up; same(); sync('ink'); layers.children[+up]?.focus({ preventScroll: true }); } }, c); }));
+      for (const b of inks.children) b.setAttribute('aria-checked', String(b.__i === this.decalColor));
+      if (why === 'ink') for (const c of grid.querySelectorAll('canvas')) if (c.__id != null && by.get(c.__id)?.tint) { c.__todo = true; if (c.__seen || !look) paint(c); }
+    };
+    const tile = (text, icon, onclick, id) => { const b = h('button.act', { onclick }, svg('0 0 24 24', icon, 'line'), h('span', { textContent: text })); b.__id = id; return b; };
+    const sticker = id => { const c = h('canvas', { width: Math.round(72 * dpr), height: Math.round(72 * dpr) }), n = by.get(id).name, b = h('button', { title: n, 'aria-label': n, onclick: () => put(b.__id) }, c); b.__id = c.__id = id; queue(c); return b; };
+    const surprise = () => {
+      let l = {}; for (let i = 0; i < 12; i++) { l = DECALS.randomDecals((Math.random() * 2 ** 31) | 0) || {}; if (this.prefs.rude !== false || !DECALS.isRude?.(l)) break; l = {}; }
+      this.loadout = l; this.decalTop = !!here()?.over; same(); change('ink');
+    };
+    const numbers = () => { // one racing number, in any style, worn everywhere the car shows a number
+      const worn = Object.values(this.loadout).flatMap(e => [e?.over, e]).map(e => e && numberOf(e.id)).find(Boolean);
+      if (worn) this.raceNumber = worn.n; if (!Number.isInteger(this.raceNumber)) this.raceNumber = 27;
+      const tiles = styles.map((_, k) => sticker(numberId(k, this.raceNumber))), field = h('input', { id: 'race-number', type: 'text', inputMode: 'numeric', maxLength: 2, autocomplete: 'off', value: String(this.raceNumber), 'aria-label': 'Your number' });
+      const go = (n, typed) => {
+        this.raceNumber = n = ((n % 100) + 100) % 100; if (!typed) field.value = String(n);
+        tiles.forEach((b, k) => { b.__id = b.firstChild.__id = numberId(k, n); b.title = by.get(b.__id).name; b.setAttribute('aria-label', b.title); paint(b.firstChild); });
+        let hit = false; const swap = e => { const w = e && numberOf(e.id); if (!w) return e; hit ||= w.n !== n; return { ...e, id: numberId(w.style, n) }; };
+        const next = {}; for (const k in this.loadout) { const e = swap(this.loadout[k]); next[k] = e ? { ...e, over: swap(e.over) || null } : null; }
+        if (hit) { this.loadout = next; change(); } else sync();
+      };
+      field.addEventListener('input', () => { const v = field.value.replace(/\D/g, ''); if (v !== field.value) field.value = v; if (v) go(+v, true); });
+      field.addEventListener('focus', () => field.select()); field.addEventListener('blur', () => { field.value = String(this.raceNumber); });
+      field.addEventListener('keydown', e => { if (e.key === 'Enter') field.blur(); });
+      const step = (d, label, path) => h('button.step', { 'aria-label': label, onclick: () => go(this.raceNumber + d) }, svg('0 0 24 24', path, 'line'));
+      return [h('div.dnum', null, h('label', { htmlFor: 'race-number', textContent: 'Your number' }), step(-1, 'Lower number', '<path d="M6 12h12"/>'), field, step(1, 'Higher number', '<path d="M6 12h12M12 6v12"/>')), ...tiles];
+    };
     const list = () => {
-      look?.disconnect();
-      grid.replaceChildren(
-        tile('None', '<circle cx="12" cy="12" r="8"/><path d="m6.5 6.5 11 11"/>', () => put(null), true),
-        tile('Surprise', '<path d="M5 5h14v14H5z"/><path d="M9 9h.01M15 9h.01M12 12h.01M9 15h.01M15 15h.01"/>', () => { this.loadout = DECALS.randomDecals((Math.random() * 2 ** 31) | 0) || {}; if (here()) this.decalColor = tidy(here().color); change('ink'); }),
-        tile('Clear all', '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>', () => { this.loadout = {}; change(); }),
-        ...all.filter(d => !this.decalCat || d.cat === this.decalCat).map(d => {
-          const c = h('canvas', { width: px, height: px }), b = h('button', { role: 'radio', title: d.name, 'aria-label': d.name, onclick: () => put(d.id) }, c); b.__id = c.__id = d.id; c.__todo = true; if (look) look.observe(c); else paint(c); return b;
-        }));
+      look?.disconnect(); const whole = this.decalCat === LOOKS; grid.classList.toggle('looks', whole); grid.classList.toggle('nums', this.decalCat === 'Numbers' && !!styles.length);
+      const extra = [tile('Surprise', '<path d="M5 5h14v14H5z"/><path d="M9 9h.01M15 9h.01M12 12h.01M9 15h.01M15 15h.01"/>', surprise), tile(whole ? 'Plain car' : 'Clear all', '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>', () => { this.loadout = {}; this.decalTop = false; change(); })];
+      if (whole) grid.replaceChildren(...extra, ...looks.filter(ok).map(l => {
+        const c = h('canvas', { width: Math.round(176 * dpr), height: Math.round(128 * dpr) }), b = h('button', { onclick: () => { this.loadout = DECALS.unpackDecals(b.__pack); this.decalTop = !!here()?.over; same(); change(); } }, c, h('span', { textContent: l.name })); b.__look = c.__look = l; b.__pack = DECALS.packDecals(l.loadout); queue(c); return b;
+      })); else grid.replaceChildren(...(this.decalCat === 'Numbers' && styles.length ? numbers() : []), tile('None', '<circle cx="12" cy="12" r="8"/><path d="m6.5 6.5 11 11"/>', () => put(null), null), ...(this.decalCat === 'Numbers' ? [] : extra), ...shown.filter(d => !this.decalCat || d.cat === this.decalCat).map(d => sticker(d.id)));
       grid.scrollTop = 0; sync();
     };
-    slotRow.append(...slots.map(s => { const b = h('button', { role: 'radio', textContent: s.name, onclick: () => { this.decalSlot = s.key; const tint = this.decalColor; if (here()) this.decalColor = tidy(here().color); sync(tint !== this.decalColor && 'ink'); this._emit('decalslot', { slot: s.key }); } }); b.__k = s.key; return b; }));
-    catRow.append(...['', ...cats].map(c => h('button', { role: 'radio', 'aria-checked': String(c === this.decalCat), textContent: c || 'All', onclick: e => { this.decalCat = c; for (const b of catRow.children) b.setAttribute('aria-checked', String(b === e.currentTarget)); e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'center', behavior: this._reduce ? 'auto' : 'smooth' }); list(); this._more(); } })));
-    inks.append(...colors.map((c, i) => { const b = h('button', { role: 'radio', title: c.name, 'aria-label': c.name, onclick: () => { this.decalColor = i; const d = here(); if (d) this.loadout = { ...this.loadout, [this.decalSlot]: { ...d, color: i } }; change('ink'); } }, h('i')); b.__i = i; b.firstChild.style.background = typeof c.hex === 'number' ? '#' + c.hex.toString(16).padStart(6, '0') : c.hex; return b; }));
+    const openCat = c => {
+      this.decalCat = c; for (const b of catRow.children) { const on = b.__c === c; b.setAttribute('aria-checked', String(on)); if (on) b.scrollIntoView({ block: 'nearest', inline: 'center', behavior: this._reduce ? 'auto' : 'smooth' }); }
+      list(); this._more(); this._emit('decalslot', { slot: c === LOOKS ? null : this.decalSlot });
+    };
+    slotRow.append(...slots.map(s => { const b = h('button', { role: 'radio', textContent: s.name, onclick: () => { this.decalSlot = s.key; this.decalTop = !!here()?.over; const tint = this.decalColor; same(); if (this.decalCat === LOOKS) openCat(tabs[1]); else { sync(tint !== this.decalColor && 'ink'); this._emit('decalslot', { slot: s.key }); } } }); b.__k = s.key; return b; }));
+    catRow.append(...tabs.map(c => { const b = h('button', { role: 'radio', 'aria-checked': String(c === this.decalCat), textContent: c === LOOKS ? 'Full liveries' : c || 'All', onclick: () => openCat(c) }); b.__c = c; return b; }));
+    inks.append(...colors.map((c, i) => { const b = h('button', { role: 'radio', title: c.name, 'aria-label': c.name, onclick: () => { this.decalColor = i; const e = here(); if (e) set(e.over && this.decalTop ? { ...e, over: { ...e.over, color: i } } : { ...e, color: i }); change('ink'); } }, h('i')); b.__i = i; b.firstChild.style.background = c.hex; return b; }));
     list();
     return h('div.decals', null, slotRow, catRow, grid, foot);
   }
@@ -624,6 +670,7 @@ export class UI extends EventTarget {
       row('Camera', 'camera', [['chase', 'Close'], ['far', 'Far'], ['cockpit', 'Driver'], ['hood', 'Bonnet'], ['bumper', 'Bumper']]),
       this._slider('Camera shake', 'cam-shake', p.camShake ?? 1, 0, 1.5, 0.1, put('camShake')),
       row('Pedestrian hits', 'gore', [['red', 'Red splash'], ['off', 'Off']]),
+      this._switch('Rude humour', p.rude !== false, put('rude')), h('p.hint', { textContent: 'Off hides rude stickers on every car, yours and other people’s.' }),
       this._slider('Mouse look speed', 'look-speed', p.lookSpeed, 0.3, 2.5, 0.1, put('lookSpeed')),
       this._switch('Flip up and down when looking', !!p.invertLook, put('invertLook')),
       this._switch('Flip front and back tilt', !!p.invertPitch, put('invertPitch')),
@@ -648,8 +695,9 @@ export class UI extends EventTarget {
         h('p', { textContent: 'Most buildings break if you hit them fast enough. Drive in to hide, or bring a small one down.' }),
         h('p', { textContent: 'The city doesn’t stop for you. Buses run their routes, the drawbridge lifts on a timer and the wrecking ball always wins.' }),
         h('p', { textContent: 'Fernandina Beach plays by the same rules in a small Florida harbour town. The docks end in water, so mind the edge.' }),
+        h('p', { textContent: 'The highway is one long loop, all one way, and hiders get ten seconds. The strip beside the map shows the whole lap with you in the middle. Horns sound every 20 s there.' }),
         h('p', { textContent: 'On the speedway nobody hides and red leaves the garage at once. One touch from red or too much damage and a blue car explodes, then comes back red. Red cars that wreck restart from the garage. No repairs for anyone.' }),
-        h('p', { textContent: 'Choose your car, your driver and up to four decals in the garage.' }),
+        h('p', { textContent: 'Choose your car, your driver and your livery in the garage. Every panel takes a stripe or pattern with a badge or number on top.' }),
         h('p', { textContent: 'Wedged in somewhere? Pause and choose “Unstuck my car”.' })),
       h('div', null, this._segment('Controls for', [['touch', 'Touch'], ['keys', 'Keyboard'], ['pad', 'Gamepad']], dev, fill), table)));
   }
@@ -715,7 +763,7 @@ export class UI extends EventTarget {
     e.ring = ring.lastElementChild;
     const hud = h('div.hud', null,
       h('div.gantry', null, e.team = h('div.team'), h('div.clock', null, e.caption = h('span'), e.time = h('b')), h('div.left', { title: 'Hiders left' }, e.left = h('b'), e.leftOf = h('span'))),
-      h('div.map', null, e.map = h('canvas', { width: 10, height: 10 }), e.area = h('p')),
+      h('div.map', null, e.map = h('canvas', { width: 10, height: 10 }), e.strip = h('canvas.strip', { width: 10, height: 10, hidden: true }), e.area = h('p')),
       h('div.top-right', null, this._fullBtn(true), h('button.icon', { 'aria-label': 'Pause', onclick: ev => { ev.currentTarget.blur(); this._emit('pause'); } }, ICON.pause())),
       e.feed = h('ul.feed', { 'aria-live': 'polite' }),
       e.air = h('div.air', { hidden: true }, e.airT = h('b'), h('span', { textContent: 'in the air' })),
@@ -724,6 +772,7 @@ export class UI extends EventTarget {
         h('div.speed', null, h('div.num', null, e.kmh = h('b'), h('span', null, h('small', { textContent: 'mph' }), e.gear = h('i'))),
           h('div.boost', { role: 'meter', 'aria-label': 'Boost' }, e.boost = h('i')), e.repairHint = h('p'))),
       e.trick = h('p.trick', { hidden: true, role: 'status' }),
+      e.hold = h('div.hold', { hidden: true, role: 'timer' }, e.holdN = h('b'), h('span', { textContent: 'They’re getting away' })),
       e.offer = h('button.offer', { hidden: true, onclick: ev => { ev.currentTarget.blur(); this._emit('unstuck'); } }, h('b', { textContent: 'Stuck?' }), e.offerT = h('span')),
       e.watch = h('div.watch', { hidden: true }, h('button.icon', { 'aria-label': 'Watch the previous car', onclick: () => this._emit('spectate', { dir: -1 }) }, svg('0 0 24 24', '<path d="M15 4 7 12l8 8"/>', 'line')), h('p', null, h('span', { textContent: 'Watching' }), e.watchName = h('b')), h('button.icon', { 'aria-label': 'Watch the next car', onclick: () => this._emit('spectate', { dir: 1 }) }, svg('0 0 24 24', '<path d="m9 4 8 8-8 8"/>', 'line'))),
       e.blind = h('div.blind', { hidden: true }, h('div', null, e.blindN = h('b'), h('h2', { textContent: 'Hiders are getting away' }), h('p', { textContent: 'You’re a seeker. Your screen clears when they’ve had their head start.' }))),
@@ -751,7 +800,9 @@ export class UI extends EventTarget {
     this._data(hud, 'rush', d.phase === 'seek' && t <= 30 || d.phase === 'hide' && t <= 5 ? '1' : '0');
     this._text(e.left, String(num(d.hidersLeft))); this._text(e.leftOf, race ? 'still running' : `of ${num(d.hidersTotal)} hiding`);
     const heard = (d.minimap?.blips || []).filter(b => b?.kind === 'ping' && num(b.age) < 0.45).length; // the area name gives way while horns are fresh
-    this._text(e.area, heard ? `${heard === 1 ? 'Horn' : heard + ' horns'} heard` : str(d.area, 28)); this._data(e.area, 'heard', heard ? '1' : '0');
+    const close = !d.minimap?.lap || !heard ? null : d.minimap.blips.filter(b => b?.kind === 'ping' && num(b.age) < 0.45 && Number.isFinite(b.ahead)).sort((a, b) => Math.abs(a.ahead) - Math.abs(b.ahead))[0];
+    const miles = close && Math.abs(close.ahead) / 1609.34;
+    this._text(e.area, close ? `Horn ${miles < 0.1 ? 'right' : miles.toFixed(1) + ' mi'} ${close.ahead >= 0 ? 'ahead' : 'behind'}` : heard ? `${heard === 1 ? 'Horn' : heard + ' horns'} heard` : str(d.area, 28)); this._data(e.area, 'heard', heard ? '1' : '0');
 
     this._text(e.kmh, String(Math.round(Math.abs(num(d.speedKmh)) * 0.621371)));
     const g = d.gear; this._text(e.gear, g === -1 || g === 'R' ? 'R' : g === 0 || g == null ? 'N' : String(g).slice(0, 2));
@@ -773,13 +824,15 @@ export class UI extends EventTarget {
     if (now <= st.until) { this._text(e.airT, st.best.toFixed(1) + ' s'); this._data(e.air, 'landed', at > 0.7 ? '0' : '1'); }
 
     this._feed(Array.isArray(d.feed) ? d.feed : []);
+    const held = d.phase === 'hide' && team === 'red' && !d.blindfold && !spec; // held on the start line, but free to watch
+    this._hide(e.hold, !held); if (held) this._text(e.holdN, `Go in ${Math.max(0, Math.ceil(t))}`);
     this._hide(e.blind, !d.blindfold); this._set(this.root, 'blind', !!d.blindfold, v => this.root.classList.toggle('is-blind', v));
     if (d.blindfold) this._text(e.blindN, String(Math.max(0, Math.ceil(t))));
     this._hide(e.watch, !spec); this._set(this.root, 'spec', spec, v => this.root.classList.toggle('is-spectating', v));
     if (spec) this._text(e.watchName, str(d.spectating, 16) || 'the city');
-    if (!this._rotated && !d.blindfold && now - (this._rotAt || 0) > 300) {
+    if (!this._rotated && !d.blindfold && !held && now - (this._rotAt || 0) > 300) {
       this._rotAt = now; this._hide(e.rotate, !(this.root.classList.contains('is-touch') && innerHeight > innerWidth && e.air.hidden));
-    } else if (d.blindfold) this._hide(e.rotate, true);
+    } else if (d.blindfold || held) this._hide(e.rotate, true);
     if (d.minimap && !d.blindfold && now - this._map.at > 48) { this._map.at = now; this._drawMap(d.minimap, team); }
   }
   // entries: 'text' | {text, team?} | {by, victim} (names, or objects with a name)
@@ -802,7 +855,7 @@ export class UI extends EventTarget {
     const M = this._map, c = this.el.map, g = M.ctx, dpr = Math.min(devicePixelRatio || 1, 2), px = Math.round(M.size * dpr);
     if (!px || !g || !m.canvas || !m.me) return;
     if (c.width !== px) { c.width = px; c.height = px; }
-    const half = num(m.half, 200) || 200, span = 78, s = px / 2 / span, x0 = num(m.me.x), z0 = num(m.me.z), yaw = num(m.me.yaw); // span: metres from centre to edge
+    const half = num(m.half, 200) || 200, span = clamp(num(m.span, 78), 30, 2000), s = px / 2 / span, x0 = num(m.me.x), z0 = num(m.me.z), yaw = num(m.me.yaw); // span: metres from centre to edge
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = '#16202b'; g.fillRect(0, 0, px, px);
     g.translate(px / 2, px * 0.6); g.rotate(yaw); g.scale(s, s);
     try { g.drawImage(m.canvas, -half - x0, -half - z0, half * 2, half * 2); } catch { /* zero-size canvas while loading */ }
@@ -835,6 +888,24 @@ export class UI extends EventTarget {
       g.scale(r / 12, r / 12); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(-7, -2.5); g.lineTo(-3.5, -2.5); g.lineTo(2, -6.5); g.lineTo(2, 6.5); g.lineTo(-3.5, 2.5); g.lineTo(-7, 2.5); g.fill();
       g.lineWidth = 1.8; g.lineCap = 'round'; g.beginPath(); g.arc(1.5, 0, 4.2, -0.8, 0.8); g.stroke(); g.lineCap = 'butt';
     }
+    g.globalAlpha = 1;
+    this._drawStrip(m, team, u);
+  }
+  // The whole loop as one upright line: you in the middle, the road ahead above you.
+  _drawStrip(m, team, u) {
+    const c = this.el.strip, len = num(m.lap?.len), on = len > 0; this._hide(c, !on); this._set(this.root, 'strip', on, v => this.root.classList.toggle('has-strip', v)); if (!on) return;
+    const g = c.getContext('2d'), dpr = Math.min(devicePixelRatio || 1, 2), w = Math.round(26 * dpr), H = Math.round(this._map.size * dpr); if (!g || !H) return;
+    if (c.width !== w || c.height !== H) { c.width = w; c.height = H; }
+    const x = w / 2, mid = H / 2, reach = mid - 11 * dpr, y = a => mid - clamp(a / (len / 2), -1, 1) * reach;
+    g.globalAlpha = 1; g.fillStyle = '#16202b'; g.fillRect(0, 0, w, H);
+    g.fillStyle = '#4a5663'; g.fillRect(x - 4 * dpr, 5 * dpr, 8 * dpr, H - 10 * dpr);
+    g.fillStyle = '#f6f3ea'; for (let q = 8 * dpr; q < H - 10 * dpr; q += 9 * dpr) g.fillRect(x - 0.6 * dpr, q, 1.2 * dpr, 4 * dpr);
+    const known = (m.blips || []).filter(b => b && Number.isFinite(b.ahead)), pings = known.filter(b => b.kind === 'ping' || b.kind === 'honk').sort((a, b) => num(b.age) - num(a.age));
+    g.strokeStyle = '#fff'; g.lineWidth = 1.2 * dpr;
+    for (const b of known) if (!pings.includes(b)) { g.fillStyle = b.team === 'red' ? '#ff3b40' : b.team === 'blue' ? '#4d8dff' : '#c3ccd4'; g.beginPath(); g.arc(x, y(b.ahead), 3.4 * dpr, 0, 7); g.fill(); g.stroke(); }
+    g.save(); g.translate(x, mid); g.fillStyle = team === 'red' ? '#e5262b' : team === 'blue' ? '#1f6bff' : '#8b9096'; g.lineWidth = 1.8 * dpr; arrow(g, 6 * dpr); g.restore();
+    const k = this._reduce ? 0.4 : performance.now() / 1000 % 1;
+    for (const b of pings) { const age = clamp(num(b.age), 0, 1), a = age < 0.5 ? 1 : Math.max(0.15, 1 - (age - 0.5) * 1.7), q = y(b.ahead); g.strokeStyle = '#7fb0ff'; g.lineWidth = 2 * dpr; g.globalAlpha = a * (1 - k); g.beginPath(); g.arc(x, q, (5 + k * 7) * dpr, 0, 7); g.stroke(); g.globalAlpha = a; g.fillStyle = '#1f6bff'; g.strokeStyle = '#fff'; g.beginPath(); g.arc(x, q, 5 * dpr, 0, 7); g.fill(); g.stroke(); }
     g.globalAlpha = 1;
   }
 

@@ -7,13 +7,14 @@
 //   c [seq, carNet]              x extra (match.js: pending tag reports)
 //   host only: t host term   m lobby meta   s host state   b [seq, [botIndex, carNet], ...]
 // Main room keys: n name, lob advert | absent, h heartbeat.
-import { DEFAULT_SETTINGS, CAR_COUNT, DRIVERS } from './config.js?v=myamfccv';
+import { DEFAULT_SETTINGS, CAR_COUNT, DRIVERS } from './config.js?v=myarc0hm';
 
 export const MAX_BOTS = 8;
 export const MAX_PLAYERS = 12;
-export const MAPS = ['city', 'speedway', 'fernandina'];
-const SEEK_DEFAULT = { city: DEFAULT_SETTINGS.seekTime, speedway: 180, fernandina: DEFAULT_SETTINGS.seekTime };
-const cleanDecals = (v) => (typeof v === 'string' && /^[\w.-]{0,16}$/.test(v) ? v : '');
+export const MAPS = ['city', 'speedway', 'fernandina', 'highway'];
+const SEEK_DEFAULT = { city: DEFAULT_SETTINGS.seekTime, speedway: 180, fernandina: DEFAULT_SETTINGS.seekTime, highway: 300 };
+const HIDE_DEFAULT = { highway: 10 }, hideDefault = (map) => HIDE_DEFAULT[map] ?? DEFAULT_SETTINGS.hideTime;   // on the highway the head start is ten seconds
+const cleanDecals = (v) => (typeof v === 'string' && /^[\w.-]{0,32}$/.test(v) ? v : '');
 const ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'; // no 0 O 1 I L
 const CODE_RE = new RegExp(`^[${ALPHABET}]{5}$`);
 const TERMINAL = new Set(['revoked', 'not_granted', 'capability_disabled', 'capability_removed']);
@@ -52,9 +53,10 @@ export function cleanSettings(v, base = DEFAULT_SETTINGS) {
   const from = MAPS.includes(base.map) ? base.map : 'city';
   const map = MAPS.includes(s.map) ? s.map : from;
   const seekTime = map !== from && base.seekTime === SEEK_DEFAULT[from] ? SEEK_DEFAULT[map] : base.seekTime;
+  const hideTime = map !== from && base.hideTime === hideDefault(from) ? hideDefault(map) : base.hideTime;
   return {
     map,
-    hideTime: intOr(s.hideTime, 5, 120, base.hideTime),
+    hideTime: intOr(s.hideTime, 5, 120, hideTime),
     seekTime: intOr(s.seekTime, 30, 900, seekTime),
     seekers: intOr(s.seekers, 0, 8, base.seekers),
     mode: s.mode === 'classic' || s.mode === 'infection' ? s.mode : base.mode,

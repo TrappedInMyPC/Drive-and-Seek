@@ -1,3 +1,4 @@
+import { OWN_SIDE } from './vehicle-body.js?v=myarc0hm';
 // Noses, tails and extras of styles 4-11. Each fascia is tiled into cells over (a: -1..1 across, v: 0..1 up).
 const wing = ({ B, M, low }, y, z, w, ch, posts, mat, drop = 0.0) => { // aerofoil on two posts, part of the boot
   B.patch((a, k) => { const t = k * Math.PI * 2, c = Math.cos(t), s = Math.sin(t); return [a * w, y + s * 0.018 * (0.6 + 0.4 * c) + (c + 1) * 0.5 * 0.0 - (1 - c) * 0.012 - drop * a * a, z - c * ch]; }, Array.from({ length: (low ? 4 : 8) + 1 }, (_, i, N = low ? 4 : 8) => i / N * 2 - 1), low ? 6 : 10, mat, { panel: 3, group: 'wing', solid: true });
@@ -60,10 +61,10 @@ export const FACES = {
     strip(R, 0.66, 0.90, 0.52, 0.75, 0.010, M.tail); strip(R, 0.56, 0.645, 0.52, 0.75, 0.010, M.brake); strip(R, 0.48, 0.545, 0.52, 0.63, 0.010, M.rev); strip(R, 0.48, 0.545, 0.65, 0.75, 0.010, M.amber); lampAt(R, 0.68, 0.64, 1, 1); lampAt(R, 0.51, 0.57, 1, 2); plate(R, 0.64, 1, -1);
     wing(K, g.topY(0, g.zTail - 0.2) + 0.30, g.zTail - 0.17, 0.70, 0.15, [0.50, g.topY(0.5, g.zTail - 0.2) - 0.01], M.paint);
     // bonnet scoop, roof scoop, flaps
-    const sc = (x0, w, z0, z1, h, y, panel, id) => { B.patch((a, b) => { const x = a * w, z = lerp(z0, z1, b); return [x, y(x, z) + h * (1 - b * b) * (1 - Math.abs(a) ** 6) + 0.002, z]; }, span(-1, 1, n(8, 4)), n(4, 2), M.paint, { panel, group: 'sc' + id, away: [0, 0, 0] }); B.patch((a, k) => { const x = a * w * 0.93; return [x, y(x, z0) + k * h * 0.90 * (1 - Math.abs(a) ** 6), z0 + 0.004]; }, span(-1, 1, 6), [0, 1], M.void, { panel, group: 'scv' + id, away: [0, 1, 0] }); };
+    const sc = (x0, w, z0, z1, h, y, panel, id) => { B.patch((a, b) => { const x = a * w, z = lerp(z0, z1, b); return [x, y(x, z) + h * (1 - b * b) * (1 - Math.abs(a) ** 6) + 0.002, z]; }, span(-1, 1, n(8, 4)), n(4, 2), M.paint, { panel, group: 'sc' + id, away: [0, 0, 0], decal: id === 'h' ? K.DB : K.DR }); B.patch((a, k) => { const x = a * w * 0.93; return [x, y(x, z0) + k * h * 0.90 * (1 - Math.abs(a) ** 6), z0 + 0.004]; }, span(-1, 1, 6), [0, 1], M.void, { panel, group: 'scv' + id, away: [0, 1, 0] }); };
     sc(0, 0.27, -1.42, -1.08, 0.065, (x, z) => g.topY(x, z) + 0.016, 2, 'h'); sc(0, 0.17, -0.16, 0.26, 0.085, (x) => g.roof(x / 0.6, 0.3)[1] - 0.004, -1, 'r');
     for (const z of [g.zf + g.Ra + 0.03, g.zr + g.Ra + 0.03]) B.box(g.W(z) - 0.07, 0.24, z, 0.11, 0.115, 0.008, M.black, { mirror: true });
-    B.patch((z, k) => { const p = g.side(z, 0.30 + k * 0.10 * (z + 0.86) / 1.66); return [p[0] + 0.0025, p[1], p[2]]; }, span(-0.85, 0.80, n(10, 5)), [0, 1], M.white, { mirror: true, group: 'dec' });
+    B.patch((z, k) => { const p = g.side(z, 0.30 + k * 0.10 * (z + 0.86) / 1.66); return [p[0] + 0.0025, p[1], p[2]]; }, span(-0.85, 0.80, n(10, 5)), [0, 1], M.white, { mirror: true, group: 'dec', decal: OWN_SIDE });
   },
   8: (K) => { // Tuner
     const { B, g, F, R, f, r, FB, RB, strip, eye, lampAt, plate, M, low, n, span, lerp } = K;
@@ -96,7 +97,7 @@ export const FACES = {
     for (const s of [1, -1]) for (const y of [1.35, 1.95]) if (!low) B.box(s * (g.bR - 0.02 - (y - 1.1) * 0.08), y, g.zTail - 0.055, 0.014, 0.035, 0.02, M.black);
     // rubbing strip, sliding door rail, roof ribs
     B.patch((z, k) => { const p = g.side(z, 0.27 + k * 0.11); return [p[0] + 0.014, p[1], p[2]]; }, span(-1.10, 0.98, n(10, 4)), [0, 1], M.black, { mirror: true, group: 'rub' }); B.patch((s, k) => { const p = g.flank(s, 0.13 + k * 0.035); return [p[0] + 0.006, p[1], p[2]]; }, span(0.54, 0.95, 4), [0, 1], M.black, { mirror: true, group: 'rail' });
-    for (let i = 0; i < 5; i++) B.box(0, g.roof(0, 0.24 + i * 0.16)[1] + 0.002, lerp(g.zB, g.zC, 0.24 + i * 0.16), 0.62, 0.010, 0.05, M.paintDark, { taper: 0.9 });
+    for (let i = 0; i < 5; i++) B.box(0, g.roof(0, 0.24 + i * 0.16)[1] + 0.002, lerp(g.zB, g.zC, 0.24 + i * 0.16), 0.62, 0.010, 0.05, M.paintDark, { taper: 0.9, decal: K.DR });
     B.box(0, 0.44, g.zTail + 0.03, 0.62, 0.014, 0.07, M.steel, { panel: 1 });
   },
   11: (K) => { // Offroader

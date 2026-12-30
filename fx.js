@@ -1,8 +1,8 @@
 // Effects and chase camera. Particles are simulated in the vertex shader: the CPU only writes a
 // particle once, when it is born, so a street full of smoke costs one draw call and no per-frame work.
 import * as THREE from 'three';
-import { GROUPS, clamp, damp, lerp } from './config.js?v=myamfccv';
-import { viewPoints } from './vehicle-body.js?v=myamfccv';
+import { GROUPS, clamp, damp, lerp } from './config.js?v=myarc0hm';
+import { viewPoints } from './vehicle-body.js?v=myarc0hm';
 
 const REDUCED = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 const COUNTS = {

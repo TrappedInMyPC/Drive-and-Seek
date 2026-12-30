@@ -1,6 +1,6 @@
 // Bot drivers: A* on the city graph, look-ahead steering with corner speeds,
 // hiders that park, hold their nerve and run, seekers that only know what they have seen or heard.
-import { H, GROUPS, clamp, rng } from './config.js?v=myamfccv';
+import { H, GROUPS, clamp, rng } from './config.js?v=myarc0hm';
 
 /* ------------------------------------------------------------------ navigation */
 
@@ -37,6 +37,7 @@ export function getNav(graph) {
     shift: new Float32Array(m), toll: new Float32Array(m), badNode: new Uint8Array(n), badSpot: null, surveyed: false,
     gated: null, jump: new Uint8Array(m), drop: new Uint8Array(m),      // edges that close at times (drawbridge); edges that cross thin air
     // blackboard shared by the bots in this browser
+    one: null, ahead: null, row: null, S: null, U: null,      // highway: direction each edge may be driven (+1 A to B, -1 B to A), slip roads, nodes on the main road, road coordinates
     clock: 0, claims: new Map(), chasers: new Map(), checked: null,
   };
   navCache.set(graph, nav);
@@ -115,6 +116,7 @@ function surveyGraph(nav, physics, RAPIER, map) {
       for (let e = 0; e < nav.m; e++) if (slim[e] && !nav.toll[e] && (ways[A[e]] < 2 || ways[B[e]] < 2)) { nav.toll[e] = 900; ways[A[e]]--; ways[B[e]]--; more = true; }
     }
   }
+  if (map.lap) surveyLap(nav, map);
   if (typeof map.edgeOpen === 'function') {
     const g = new Uint8Array(nav.m);
     let any = false;
@@ -140,6 +142,45 @@ function surveyGraph(nav, physics, RAPIER, map) {
     }
     return 0;
   });
+}
+
+/** Highway: which nodes lie on the main road, and which way every edge runs. */
+function surveyLap(nav, map) {
+  const { LEN, locate } = map.lap, { A, B, X, Z, n, m, len } = nav, wrapD = (d) => ((d % LEN) + LEN * 1.5) % LEN - LEN / 2;
+  nav.S = new Float32Array(n); nav.U = new Float32Array(n); nav.row = new Uint8Array(n); nav.one = new Int8Array(m); nav.ahead = new Int8Array(m);
+  for (let i = 0; i < n; i++) { const o = locate(X[i], Z[i]); nav.S[i] = o.s; nav.U[i] = o.u; }
+  for (const e of map.oneWay || []) nav.row[A[e]] = nav.row[B[e]] = 1;
+  for (let e = 0; e < m; e++) {
+    const d = wrapD(nav.S[B[e]] - nav.S[A[e]]);
+    if (map.oneWay?.has(e)) nav.one[e] = 1;
+    else if (nav.row[A[e]] || nav.row[B[e]]) nav.ahead[e] = Math.abs(d) < 12 ? 0 : d > 0 ? 1 : -1;        // on and off the road with the traffic, if at all possible
+    else if (Math.abs(d) > len[e] * 0.8 && Math.abs(nav.U[A[e]]) < 34 && Math.abs(nav.U[B[e]]) < 34) nav.ahead[e] = d >= 0 ? 1 : -1;
+  }
+}
+/** Nearest node of the main road from a place off it: the way out (back false) or the way in (back true). -1 if there is none. */
+function roadNode(nav, x, y, z, back) {
+  const g = nearestEdge(nav, x, y, z, null, gEdge);
+  if (g.e < 0 || !nav.one) return -1;
+  const { A, B, X, Y, Z, one, ahead, len, toll, start, to, via, cost, stamp, closed } = nav, run = ++nav.run;
+  nav.heapSize = 0;
+  const seed = (i) => { const c = Math.hypot(X[i] - g.x, Y[i] - g.y, Z[i] - g.z); if (stamp[i] === run && cost[i] <= c) return; stamp[i] = run; cost[i] = c; heapPush(nav, i, c); };
+  const dir = one[g.e] * (back ? -1 : 1);
+  if (dir <= 0) seed(A[g.e]);
+  if (dir >= 0) seed(B[g.e]);
+  while (nav.heapSize > 0) {
+    const i = heapPop(nav);
+    if (closed[i] === run) continue;
+    closed[i] = run;
+    if (nav.row[i]) return i;
+    for (let k = start[i]; k < start[i + 1]; k++) {
+      const j = to[k], e = via[k], sgn = (A[e] === i ? 1 : -1) * (back ? -1 : 1);
+      if (closed[j] === run || (one[e] && one[e] !== sgn)) continue;
+      const c = cost[i] + len[e] * (ahead[e] && ahead[e] !== sgn ? 9 : 1) + (ahead[e] && ahead[e] !== sgn ? 50 : 0) + toll[e];
+      if (stamp[j] === run && cost[j] <= c) continue;
+      stamp[j] = run; cost[j] = c; heapPush(nav, j, c);
+    }
+  }
+  return -1;
 }
 
 function heapPush(nav, node, f) {
@@ -221,6 +262,7 @@ export function findPath(graph, from, to, opts) {
   if (s.e < 0 || g.e < 0) return null;
   const gate = opts?.gate, gated = gate && nav.gated;
   const blocked = opts?.blocked, threats = opts?.threats, heading = opts?.heading;
+  const one = nav.one, ahead = nav.ahead;
   const run = ++nav.run;
   nav.heapSize = 0;
   const hx = g.x, hy = g.y, hz = g.z;
@@ -235,26 +277,30 @@ export function findPath(graph, from, to, opts) {
     heapPush(nav, i, c + h(i));
   };
   let goalCost = Infinity, goalNode = -1;
-  const direct = s.e === g.e;
+  const along = one && one[s.e] ? ((g.x - s.x) * (X[B[s.e]] - X[A[s.e]]) + (g.z - s.z) * (Z[B[s.e]] - Z[A[s.e]])) * one[s.e] : 1;
+  const direct = s.e === g.e && along >= 0;
   if (direct && !threats) {
     goalCost = Math.hypot(s.x - g.x, s.y - g.y, s.z - g.z);
     if (heading && goalCost > 1 && ((g.x - s.x) * heading[0] + (g.z - s.z) * heading[1]) / goalCost < -0.2) goalCost += 18;
   }
-  seed(A[s.e]); seed(B[s.e]);
+  if (!(one && one[s.e] > 0)) seed(A[s.e]);
+  if (!(one && one[s.e] < 0)) seed(B[s.e]);
   const ga = A[g.e], gb = B[g.e];
   while (nav.heapSize > 0) {
     if (nav.heapF[0] >= goalCost) break;
     const i = heapPop(nav);
     if (closed[i] === run) continue;
     closed[i] = run;
-    if (i === ga || i === gb) {
+    if ((i === ga && !(one && one[g.e] < 0)) || (i === gb && !(one && one[g.e] > 0))) {
       const c = cost[i] + h(i);
       if (c < goalCost) { goalCost = c; goalNode = i; }
     }
     for (let k = start[i]; k < start[i + 1]; k++) {
       const j = adj[k], e = via[k];
       if (closed[j] === run) continue;
+      if (one && one[e] && (one[e] > 0) !== (A[e] === i)) continue;
       let c = cost[i] + len[e] + toll[e];
+      if (ahead && ahead[e] && (ahead[e] > 0) !== (A[e] === i)) c += len[e] * 8 + 50;     // up a slip road the wrong way: only if there is nothing else
       if (e === s.e && came[i] === -1) c += 25;                 // out and straight back is a U-turn
       if (gated && gated[e]) c += gate(e, cost[i]);
       if (blocked) c += blocked.get(e) || 0;
@@ -360,13 +406,20 @@ export class BotDriver {
       this.nav.checked = new Float64Array(city.hideSpots.length).fill(-1e4);
     }
     if (!this.nav.surveyed) surveyGraph(this.nav, ctx.physics, ctx.RAPIER, city);
+    if (city.id === 'highway' && city.lap && !this.nav.noWay) { // a hiding place needs a way in and a way out again
+      const N = this.nav; N.noWay = 1; N.wayIn = Int32Array.from(city.hideSpots, ({ pos }) => roadNode(N, pos[0], pos[1], pos[2], true));
+      city.hideSpots.forEach(({ pos }, i) => { if (N.wayIn[i] < 0 || roadNode(N, pos[0], pos[1], pos[2], false) < 0) N.badSpot[i] = 9; });
+    }
     this._role = vehicle.team === 'red' ? 'seeker' : 'hider';
     this.ray = new ctx.RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 });
     this.tick = staggerSeed++ * 5;
     this.now = this.nav.clock;
     this.track = city.id === 'speedway' && city.lapLine?.length > 8 ? getLap(city.lapLine) : null;
+    this.lap = city.id === 'highway' && city.lap ? city.lap : null;
+    this.pierV = this.lap ? 20 : 10;                                // slip roads without a railing are no piers
     this.keen = city.id === 'fernandina' ? 0.72 : 1;               // short blocks, low houses: everybody is always near somebody
     this.topSpeed = this.track ? (this._role === 'seeker' ? 32 : 38.5) + 8 * this.skill : 19 + 14 * this.skill;
+    if (this.lap) { this.at = { s: 0, u: 0, v: 0, h: 0, al: 1 }; this.locS = undefined; this.fr = {}; this.topSpeed = 21 + 8 * this.skill; }
     this.lastX = vehicle.position.x; this.lastZ = vehicle.position.z; this.clock = null;
     this._gate = (e, gone) => this.gateCost(e, gone);
     this.reaction = 0.75 - 0.5 * this.skill;
@@ -401,6 +454,7 @@ export class BotDriver {
     this.backT = 0; this.backSteer = 0; this.shoveT = 0; this.flipT = 0; this.noDirectT = 0;
     this.nextPath = 0; this.hideUntil = 0; this.lights = null; this.turning = false;
     this.holdUntil = this.shyT = -1; this.pinX = this.pinZ = 1e9; this.pinT = 0; this.aimErr = 0; this.pursuit = 0; this.tired = this.rest = -1; this.lapI = -1; this.dir = 1; this.lane = 0; this.laneTo = 0; this.brakeT = 0; this.nextDash = this.now + 16 + this.rand() * 14; this.waiting = false;
+    this.mode = 'off'; this.turnoff = null; this.laneU = null; this.roadWant = 0; this.planT = 0; this.plan = null; this.dodgeT = -9; this.brakeU = -1; this.heard = null; this.hunt = null; this.offSince = this.now; this.nextOut = -1; this.free = 9; this.waited = 0; this.goOn = -1;
     this.wander = 0; this.wasHonk = false; this.searchLeft = 0; this.boostHold = 0;
   }
 
@@ -473,8 +527,10 @@ export class BotDriver {
     if (me && me.alive === false) { if (this.spot >= 0) { this.releaseClaim(); this.resetMind(); } return; }
     if (NO_PHASE[this.phase] || !cars || (this._role === 'seeker' && this.phase === 'hide')) { this.hold(inp); return; }
 
+    if (this.lap) this.whereOnRoad();
     if (this.tick % THINK === 0) {
       if (this.track) { if (this._role === 'hider') this.thinkRacer(cars); else this.thinkHunter(cars); }
+      else if (this.lap) this.thinkRoad(cars);
       else if (this._role === 'hider') this.thinkHider(cars); else this.thinkSeeker(cars);
       this.repairMaybe();
       this.wander += (this.rand() - 0.5) * 0.12 * (1 - this.skill);
@@ -487,13 +543,15 @@ export class BotDriver {
 
     if (this.state === 'hidden') { this.hold(inp); return; }
     if (this.leap && this.backT > 0) this.endLeap();
+    const cruising = this.lap && this.mode === 'road';
     if (this.backT > 0) this.backOut(inp, dt);
+    else if (cruising) this.cruise(inp);
     else if (this.leap) { if (this.driveLeap(inp)) { this.dodge(inp, cars); this.avoidHazards(inp); } }
     else if (this.state === 'chase' && this.canCharge()) this.charge(inp);
     else if (this.path) this.follow(inp);
     else if (this.state === 'race') this.race(inp);
     else this.hold(inp);
-    if (!this.leap) { this.dodge(inp, cars); this.avoidHazards(inp); this.mindTheEdge(inp); }
+    if (!this.leap && !cruising) { this.dodge(inp, cars); this.avoidHazards(inp); this.mindTheEdge(inp); }
     if (this.pinned(dt, cars)) return;
     this.watchStuck(inp, dt, cars);
 
@@ -511,7 +569,7 @@ export class BotDriver {
       this.nav.checked.fill(-1e4);
     }
     if (NO_PHASE[phase]) { this.releaseClaim(); this.resetMind(); }
-    if (phase === 'seek' && this._role === 'seeker') this.resetMind();
+    if (phase === 'seek' && this._role === 'seeker') { this.resetMind(); this.offSince = -1e3; }
   }
 
   setLights(on) {
@@ -856,7 +914,7 @@ export class BotDriver {
     for (let i = bi + 1; i < n; i++) {
       const c = this.corner[i], pe = i < n - 1 ? path.edges[i] : -1;
       if (pe >= 0 && this.nav.jump[pe] && dist < leap) leap = dist;
-      if (pe >= 0 && this.nav.drop[pe] && this.nav.width[pe] < 11) want = Math.min(want, Math.sqrt(100 + 2 * BRAKE_G * Math.max(0, dist - 4)));     // take it easy on the pier
+      if (pe >= 0 && this.nav.drop[pe] && this.nav.width[pe] < 11) want = Math.min(want, Math.sqrt(this.pierV * this.pierV + 2 * BRAKE_G * Math.max(0, dist - 4)));     // take it easy on the pier
       if (gated && pe >= 0 && gated[pe] && dist < 60 && gated[path.edges[bi]] !== 1 && !this.mayCross(pe, dist, v, eager)) {
         want = Math.min(want, dist < 9 ? 0 : Math.sqrt(2 * 7 * (dist - 9)));     // wait well back from the raised leaf
         if (dist < 22 && v < 2.5) this.waiting = true;
@@ -874,7 +932,7 @@ export class BotDriver {
     }
     this.remaining = dist;
     this.ledge = path.edges[bi] >= 0 && this.nav.drop[path.edges[bi]] === 1;
-    if (this.ledge && this.nav.width[path.edges[bi]] < 11) want = Math.min(want, 10);
+    if (this.ledge && this.nav.width[path.edges[bi]] < 11) want = Math.min(want, this.pierV);
     this.allowed = want;
 
     if (this.state === 'travel') {
@@ -1003,6 +1061,363 @@ export class BotDriver {
     this.whisk[1] = w1;
     const a = Math.abs(this.angleTo(x, z));
     if (a < 0.14 && d > 9 && ts > 8 && this.now > this.tired && this.vehicle.boostFuel > (this.track ? 0.45 : 0.15)) inp.boost = true;
+  }
+
+  /* ---------------------------------------------------------------- the ten lane highway */
+
+  whereOnRoad() {
+    const L = this.lap, o = L.locate(this.px, this.pz, this.locS), f = L.frame(o.s, this.fr), a = this.at, vel = this.vehicle.velocity;
+    this.locS = Math.abs(o.u) < 120 ? o.s : undefined;
+    a.s = o.s; a.u = o.u; a.h = this.py - (f.y + (f.bank || 0) * o.u);
+    const h = Math.hypot(f.tx, f.tz) || 1, tx = f.tx / h, tz = f.tz / h;
+    a.al = this.fx * tx + this.fz * tz; a.v = vel.x * tx + vel.z * tz; a.vu = vel.x * f.rx + vel.z * f.rz;
+    a.main = Math.abs(o.u) < (L.half || 18.5) + 3.6 && Math.abs(a.h) < 3;
+    if (this.lapT !== undefined) this.odo = (this.odo || 0) + a.v * H;
+    this.lapT = o.s;
+  }
+  /** Signed metres along the lap from a to b. */
+  way(a, b) { const L = this.lap.LEN; return (((b - a) % L) + L * 1.5) % L - L / 2; }
+  /** Metres to drive from a to b, always forwards. */
+  onward(a, b) { const L = this.lap.LEN; return (((b - a) % L) + L) % L; }
+
+  /** Road coordinates of another player's car. */
+  spotOnRoad(c, out) {
+    const p = c.vehicle.position, v = c.vehicle.velocity, o = this.lap.locate(p.x, p.z), f = this.lap.frame(o.s, this.fr2 ||= {});
+    out.id = c.id; out.car = c; out.s = o.s; out.u = o.u; out.h = p.y - (f.y + (f.bank || 0) * o.u); out.v = v.x * f.tx + v.y * f.ty + v.z * f.tz; out.vu = v.x * f.rx + v.z * f.rz;
+    out.main = Math.abs(o.u) < (this.lap.half || 18.5) + 3.6 && Math.abs(out.h) < 3.5; out.L = 4.6; out.W = 2;
+    return out;
+  }
+
+  /** Everything rolling on the road just now, shared by all bots of this browser and refreshed a few times a second. */
+  rolling() {
+    const nav = this.nav, T = this.city.traffic, t = nav.clock;
+    let R = nav.rolling;
+    if (R && Math.abs(t - R.t) < 0.05) return R.list;
+    R = nav.rolling = { t, list: R?.list || [] };
+    const out = R.list; out.length = 0;
+    if (!T) return out;
+    if (T.act && T.sNow && T.uNow && T.plan?.v) {
+      for (const i of T.act) if (T.st[i] <= 1) out.push({ s: T.sNow[i], u: T.uNow[i], v: T.plan.v[i] + T.ov[i], vu: (T.rateNow?.[i] || 0) + T.oul[i], L: T.plan.L[i], W: T.plan.W[i], i });
+      for (const i of T.crash) { const w = T.wr.get(i); if (w && T.st[i] === 2) out.push({ s: w.s, u: w.u, v: w.vs || 0, vu: w.vu || 0, L: T.plan.L[i], W: T.plan.W[i] + 1.2, wreck: 1, i }); }
+    } else for (const z of T.live || []) {
+      const p = z.position, o = this.lap.locate(p.x, p.z), f = this.lap.frame(o.s, this.fr2 ||= {}), v = z.velocity;
+      out.push({ s: o.s, u: o.u, v: v ? v.x * f.tx + v.z * f.tz : 0, vu: v ? v.x * f.rx + v.z * f.rz : 0, L: z.length || 5, W: z.truck ? 2.6 : 2 });
+    }
+    return out;
+  }
+
+  /** Coned-off lanes and toll islands: may a car be at s, u? */
+  solid(s, u) {
+    const M = this.city.traffic?.road; if (!M) return false;
+    const T = M.TOLL; if (T) { const d = this.way(T.s0, s); if (d > -5 && d < T.s1 - T.s0 + 5) for (const i of T.islands) if (Math.abs(i - u) < T.width / 2 + 1.35) return true; }
+    const shut = M.closedLanes?.(s, 12);
+    if (shut?.length) { const l = u / 3.7 + 4.5; for (const k of shut) if (Math.abs(k - l) < 0.75) return true; if (u > 18.5) return true; }
+    return false;
+  }
+
+  /**
+   * Pick the line for the next seconds: roll our own car forward along every lane (and the shoulders) past everything else and take the one
+   * that stays free longest. pref(u) adds likes and dislikes. Sets laneU, free (seconds until something is in the way) and slow (speed to fall to).
+   */
+  pickLane(cars, want, pref, skip) {
+    const me = this.at, v0 = Math.max(4, me.v), near = this.near ||= [], half = this.lap.half || 18.5; near.length = 0;
+    for (const o of this.rolling()) { const d = this.way(me.s, o.s); if (d > -45 && d < 60 + v0 * 4.2) near.push(o.d = d, o); }
+    const others = this.others || [];
+    for (const o of others) { if (o.id === skip || !o.main) continue; const d = this.way(me.s, o.s); if (d > -30 && d < 160) near.push(o.d = d, o); }
+    const HZ = 5.6, N = 25, inside = this.solid(me.s, me.u), dt = HZ / N, inWay = this.inWay ||= [], tryLane = (uc, wait) => {
+      let hit = HZ, what = null, x = 0, v = v0, u = me.u, w = me.vu || 0;
+      const lo = Math.min(uc, me.u), hi = Math.max(uc, me.u); inWay.length = 0;
+      for (let i = 1; i < near.length; i += 2) { const o = near[i], r = (o.W + 1.95) / 2 + 0.45 + Math.abs(o.vu) * 1.2; if (o.u > lo - r && o.u < hi + r) inWay.push(near[i - 1], o); }
+      for (let k = 1; k <= N; k++) {
+        const t = k * dt, w1 = t < wait ? Math.min(want, v0 - 1) : want; v = v < w1 ? Math.min(w1, v + 6 * dt) : Math.max(w1, v - 7 * dt); x += v * dt;
+        const most = Math.min(6.5, Math.max(1.5, 0.17 * v)), go = clamp((uc - u) * 1.15, -most, most); w += clamp(go - w, -8 * dt, 8 * dt); u += w * dt;      // sideways the way the car really does it
+        if (!(inside && t < 1.5) && this.solid(me.s + x, u)) return [t, { v: 0, d: x, L: 1 }];
+        for (let i = 1; i < inWay.length; i += 2) {
+          const o = inWay[i], g = inWay[i - 1] + o.v * t - x, l = (o.L + 4.6) / 2;
+          if (g < l + 1.2 + Math.max(0, v - o.v) * 0.05 && g > -l - 0.6 && Math.abs(o.u + o.vu * Math.min(t, 1.2) - u) < (o.W + 1.95) / 2 + 0.5) { hit = t; what = o; break; }
+        }
+        if (what) break;
+      }
+      return [hit, what];
+    };
+    let best = -1e9, bu = me.u, bh = 0, bw = null, late = 0;
+    const T = this.city.traffic?.road?.TOLL, booth = T ? this.way(me.s, T.s0) : 1e9, gate = booth > -35 && booth < 40 + v0 * 2.2;     // coming up to the toll: choose a gate and stay with it
+    const test = (uc, extra) => {
+      let [hit, what] = tryLane(uc, 0), wait = 0;
+      if (hit < 3 && Math.abs(uc - me.u) > 1.2) { const [h2, w2] = tryLane(uc, 1.5); if (h2 > hit + 0.8) { hit = h2 - 0.5; what = w2; wait = 1; } }     // pull out first, then put the foot down
+      let sc = Math.min(hit, HZ) * 9 - Math.abs(uc - me.u) * 0.5 - (what ? Math.max(0, want - what.v) * 0.25 : 0) - (want > 38 ? (uc + 17) * 0.10 : 0) + extra + pref(uc);
+      if (this.laneU !== null && Math.abs(uc - this.laneU) < 1) sc += 2.5;
+      if (hit < 1.1) sc -= 14;
+      if (gate && Math.abs(uc - me.u) > 2.6) sc -= 30;
+      for (const d of [70, 150, 230, 310]) if (this.solid(me.s + d, uc)) sc -= gate ? 0 : 11 - d * 0.02;              // cones ahead: move over in good time
+      if (sc > best) { best = sc; bu = uc; bh = hit; bw = what; late = wait; }
+    };
+    for (let i = 0; i < 10; i++) test(this.lap.laneU(i), 0);
+    test(half + 1.7, -13); test(-half - 1.7, -12);
+    if (this.lineUp !== null && this.lineUp !== undefined) test(clamp(this.lineUp, -half - 2, half + 2), 3);
+    this.laneU = bu; this.free = bh; this.slow = 1e9;
+    if (bw && bh < HZ) { const d = bw === undefined ? 0 : (bw.d || 0) - ((bw.L || 4) + 4.6) / 2; this.slow = Math.max(d > 7 ? 7 : 0, Math.max(0, bw.v) + Math.sqrt(2 * 6.5 * Math.max(0, d - 8))); }
+    if (late) this.slow = Math.min(this.slow, v0 + 0.5);
+  }
+
+  /** Keep to laneU at roadWant, at any speed. */
+  cruise(inp) {
+    const me = this.at, L = this.lap, v = Math.max(0, this.speed);
+    this.remaining = 1e3; this.waiting = false;
+    let want = Math.min(this.roadWant, this.slow ?? 1e9);
+    if (this.now < this.brakeU) want = Math.min(want, 14);
+    const look = clamp(9 + 0.62 * v, 11, 48), most = Math.max(2.3, look * look * 8.5 / (2 * Math.max(100, v * v)));
+    const f = L.frame(me.s + look, this.fr), u = me.u + clamp((this.laneU ?? me.u) - me.u, -most, most), x = f.x + f.rx * u, z = f.z + f.rz * u;
+    if (me.al < 0.55 && v < 13) { this.steerTo(inp, x, z, 12); return; }     // facing the wrong way: round we go
+    this.turning = false; this.aim = [x, z];
+    const ang = this.angleTo(x, z), D = Math.hypot(x - this.px, z - this.pz), lock = Math.min(MAX_STEER, Math.atan(WHEELBASE * LAT_LIMIT / Math.max(1, v * v)) + 0.075);
+    inp.steer = clamp(Math.atan(WHEELBASE * 2.2 * Math.sin(ang) / D) / lock + this.wander * 0.3, -1, 1);
+    const err = want - v; inp.throttle = err > 0 ? clamp(0.25 + err * 0.35, 0, 1) : err < -1.5 ? clamp(err * 0.16, -1, 0) : 0;
+    if (me.al < 0.8) inp.throttle = Math.min(inp.throttle, 0.2);
+    const push = this.hurry && this.free > 2.4 && err > 1 && Math.abs(ang) < 0.12 && v > 12;
+    inp.boost = push && this.vehicle.boostFuel > (this.boostHold ? 0.04 : 0.3); this.boostHold = inp.boost ? 1 : 0;
+  }
+
+  /** Both teams: who is where, on or off the road, then the mind for the role. */
+  thinkRoad(cars) {
+    const me = this.at, seeker = this._role === 'seeker';
+    this.others ||= []; this.pool ||= [];
+    this.others.length = 0; let k = 0;
+    for (const c of cars) { if (c.vehicle === this.vehicle || c.alive === false || c.vehicle.wrecked) continue; this.others.push(this.spotOnRoad(c, this.pool[k] ||= {})); k++; }
+    if (this.mode === 'road' && !me.main && !(Math.abs(me.u) < (this.lap.half || 18.5) + 9 && Math.abs(me.h) < 3)) { this.mode = 'off'; this.path = null; this.offSince = this.now; this.state = seeker ? 'patrol' : 'idle'; }
+    else if (this.mode === 'off' && me.main && me.al > 0.5 && this.state !== 'hidden' && (this.state === 'merge' || !this.path)) { this.mode = 'road'; this.state = 'road'; this.path = null; this.laneU = null; this.turnoff = null; this.hunt = null; }
+    else if (this.mode === 'off' && this.state === 'merge' && Math.abs(me.u) < (this.lap.half || 18.5) + 9 && Math.abs(me.h) < 3 && (!this.path || this.remaining < 7)) { this.mode = 'road'; this.state = 'road'; this.path = null; this.laneU = null; this.turnoff = null; }   // from a bay beside the lanes
+    if (this.mode === 'off' && this.path) { // under the ramp we should be on (or on the one we should be under): look again from here
+      const a = this.path[Math.min(this.pi, this.path.length - 1)], b = this.path[Math.min(this.pi + 1, this.path.length - 1)];
+      this.lostT = this.py - 0.4 < Math.min(a[1], b[1]) - 1.8 || this.py - 0.4 > Math.max(a[1], b[1]) + 2.2 ? (this.lostT || 0) + THINK * H : 0;
+      if (this.lostT > 0.7) { this.lostT = 0; this.path = null; this.nextPath = 0; if (this.state === 'travel') this.state = 'idle'; }
+    }
+    if (seeker) this.roadSeeker(cars); else this.roadHider(cars);
+  }
+
+  /** Off the main road and wanting back on it. */
+  goRoad() {
+    if (this.path && this.state === 'merge') return;
+    if (this.now < this.nextPath) return;
+    this.nextPath = this.now + 1.2;
+    const nav = this.nav, i = roadNode(nav, this.px, this.py, this.pz, false);
+    this.releaseClaim(); this.spot = -1;
+    this.state = 'merge';
+    if (i < 0) { this.stuckN = 20; return; }
+    // a little further on, so that we join at speed
+    let j = i;
+    for (let h = 0; h < 2; h++) for (let k = nav.start[j]; k < nav.start[j + 1]; k++) if (nav.row[nav.to[k]] && nav.one[nav.via[k]] === (nav.A[nav.via[k]] === j ? 1 : -1)) { j = nav.to[k]; break; }
+    this.route([nav.X[j], nav.Y[j], nav.Z[j]], false);
+  }
+
+  /** Plan to leave the road for a place off it; the slip road is taken when we get there. */
+  leaveFor(pos, spot = -1) {
+    const nav = this.nav; let i;
+    if (spot >= 0) { nav.wayIn ||= new Int32Array(this.city.hideSpots.length).fill(-2); if (nav.wayIn[spot] === -2) nav.wayIn[spot] = roadNode(nav, pos[0], pos[1], pos[2], true); i = nav.wayIn[spot]; }
+    else i = roadNode(nav, pos[0], pos[1], pos[2], true);
+    if (i < 0) return false;
+    this.turnoff = { pos: [pos[0], pos[1], pos[2]], spot, s: nav.S[i], u: nav.U[i] };
+    return true;
+  }
+  /** On the way to a turn-off: right lane in time, then the path. True once we are off. */
+  minding(state) {
+    const T = this.turnoff; if (!T) return false;
+    const d = this.onward(this.at.s, T.s);
+    if (d > this.lap.LEN - 250 || (d < 10 + this.at.v * 0.45 && Math.abs(this.at.u - T.u) > 1)) { this.turnoff = null; return false; }      // missed it
+    T.d = d;
+    if (d < 48 + this.at.v * 0.7 && Math.abs(this.at.u - T.u) < 6.5) {
+      if (T.spot >= 0) { this.releaseClaim(); this.spot = T.spot; if (!this.claimer(T.spot)) this.nav.claims.set(T.spot, this); }
+      if (this.route(T.pos, false)) { this.mode = 'off'; this.state = state; this.offSince = this.now; this.turnoff = null; return true; }
+      this.turnoff = null;
+    }
+    return false;
+  }
+  /** Lane likes while heading for a turn-off, and the speed for it. */
+  turnPref(u) { const T = this.turnoff; return T && T.d < 520 ? -Math.abs(u - T.u) * clamp(1.6 - T.d / 420, 0.25, 1.4) * 1.5 : 0; }
+  turnSpeed(want) { const T = this.turnoff; return T && T.d < 420 ? Math.min(want, 27 + Math.max(0, T.d - 90) * 0.09) : want; }
+
+  /** Blue. */
+  roadHider(cars) {
+    const me = this.at, seeking = this.phase === 'seek', calm = 0.4 + 0.6 * this.skill, top = 44 + 6 * this.skill;
+    this.threats.length = 0;
+    let red = null, rg = 1e9, near = 1e9;
+    for (const o of this.others) {
+      if (o.car.team !== 'red') continue;
+      const p = o.car.vehicle.position, d = Math.hypot(p.x - this.px, p.y - this.py, p.z - this.pz), g = this.way(me.s, o.s);
+      if (d < 90) this.threats.push(p);
+      if (d < near) near = d;
+      if (Math.abs(g) < Math.abs(rg)) { rg = g; red = o; }
+    }
+    const honk = !!this.vehicle.honk, honked = honk && !this.wasHonk; this.wasHonk = honk;
+
+    if (this.mode === 'off') {
+      if (this.state === 'hidden') {
+        this.setLights(false);
+        const p = red?.car.vehicle.position, vv = red?.car.vehicle.velocity, sees = near < 60 && p && this.sees(p);
+        const aimed = sees && ((this.px - p.x) * vv.x + (this.pz - p.z) * vv.z) / (near * (Math.hypot(vv.x, vv.z) || 1)) > 0.9 && Math.hypot(vv.x, vv.z) > 5;
+        const danger = near < 9 || (sees && (near < 15 + 6 * this.skill || (aimed && near < 30 + 22 * this.skill)));
+        this.alarm = danger ? this.alarm + THINK * H : Math.max(0, this.alarm - THINK * H * 0.5);
+        if (this.alarm > this.reaction * 0.8) { this.state = 'idle'; this.fled = this.now; this.goRoad(); }
+        else if (seeking && near > 70 && (this.now > this.hideUntil || (honked && this.rand() < 0.4))) { this.state = 'idle'; this.goRoad(); }
+        return;
+      }
+      this.setLights(true);
+      if (this.state === 'travel' && this.path) {
+        const s = this.spot >= 0 ? this.city.hideSpots[this.spot].pos : null;
+        if (near < 38 + 20 * this.skill && red && this.sees(red.car.vehicle.position)) { this.path = null; this.goRoad(); return; }
+        if (s && this.remaining < 28 && this.occupied(s, cars)) { this.path = null; this.goRoad(); }
+        return;
+      }
+      if (!this.path || this.state !== 'merge') this.goRoad();
+      return;
+    }
+
+    // on the road
+    this.setLights(true);
+    const hot = red && red.main && (rg < 0 ? rg > -150 : rg < 60), close = red && Math.abs(rg) < 60 && red.main;
+    if (this.now > this.planT || !this.plan) {
+      const r = this.rand(); this.planT = this.now + 16 + this.rand() * 22;
+      this.plan = !seeking ? 'run' : r < 0.44 ? 'exit' : r < 0.68 ? 'blend' : 'run';
+      if (this.plan === 'exit' && !this.exitPlan(cars)) this.plan = 'run';
+    }
+    if (hot && this.plan === 'blend' && rg > -75) this.plan = 'run';
+    if (this.turnoff && red && red.main && rg < 0 && rg > -55) this.turnoff = null;             // no use with somebody watching
+    if (this.minding('travel')) return;
+    let want = this.plan === 'blend' && !hot ? 30 : hot ? top + 6 : this.plan === 'run' ? top * 0.85 : top * 0.78;
+    if (!seeking) want = top + 4;
+    this.hurry = !seeking || (hot && rg < 0 && rg > -130) || (close && rg < 0);
+    if (red && red.main && rg > 0 && rg < 80 && red.v < me.v + 4) { want = Math.min(want, Math.max(20, red.v - 6)); this.hurry = false; }   // do not run up behind one
+    want = this.turnSpeed(want);
+    // somebody alongside or on the bumper: stand on the brakes and let them fly past, now and then
+    if (red && red.main && rg < 7 && rg > -11 && Math.abs(red.u - me.u) < 6 && this.now > this.dodgeT && me.v > 24 && this.rand() < 0.12 * calm) { this.dodgeT = this.now + 8 + this.rand() * 6; this.brakeU = this.now + 0.75; }
+    this.roadWant = want; this.lineUp = null;
+    const blend = this.plan === 'blend' && !hot;
+    this.pickLane(cars, want, (u) => {
+      let c = this.turnPref(u);
+      if (blend) c -= Math.abs(u - 7) * 0.4;
+      for (const o of this.others) if (o.car.team === 'red' && o.main) { const g = this.way(me.s, o.s); if (g > -75 && g < 60) c -= (1 - Math.abs(g) / 75) * Math.max(0, 9 - Math.abs(u - o.u)) * (0.5 + 0.8 * this.skill); }
+      return c;
+    });
+  }
+  /** A hide spot further on that is worth leaving the road for. */
+  exitPlan(cars) {
+    const spots = this.city.hideSpots, nav = this.nav; let best = -1, bs = -1e9;
+    for (let k = 0; k < 14; k++) {
+      const i = Math.floor(this.rand() * spots.length); if (nav.badSpot[i] > 1 || this.claimer(i) || this.occupied(spots[i].pos, cars)) continue;
+      if (!this.leaveFor(spots[i].pos, i)) continue;
+      const d = this.onward(this.at.s, this.turnoff.s); if (d < 160 || d > 2600) continue;
+      const sc = this.rand() * 900 - d * 0.35; if (sc > bs) { bs = sc; best = i; }
+    }
+    this.turnoff = null; if (best < 0) return false;
+    this.releaseClaim(); this.spot = best; nav.claims.set(best, this); this.planT = this.now + 90;
+    return this.leaveFor(spots[best].pos, best);
+  }
+
+  /** Red. */
+  roadSeeker(cars) {
+    const me = this.at, top = 50 + 6 * this.skill, L = this.lap.LEN; this.setLights(true);
+    // horns: every hider's place, roughly
+    this.heard ||= new Map();
+    for (const o of this.others) {
+      if (o.car.team !== 'blue') { this.heard.delete(o.id); continue; }
+      if (o.car.vehicle.honk) { const p = o.car.vehicle.position, e = 26 * (1 - this.skill); this.heard.set(o.id, { t: this.now, s: o.s + (this.rand() - 0.5) * 2 * e, u: o.u, v: Math.max(0, o.v), main: o.main, x: p.x, y: p.y, z: p.z }); }
+    }
+    for (const [id, h] of this.heard) if (this.now - h.t > 45 || !this.others.some((o) => o.id === id)) this.heard.delete(id);
+
+    if (this.mode === 'off') {
+      // around the yards and lanes the ordinary seeker does the looking, but it does not stay for ever
+      const before = this.state;
+      if (before === 'merge') { if (!this.path) { this.state = 'patrol'; this.goRoad(); } this.glance(cars); if (this.state === 'merge') return; }
+      this.thinkSeeker(cars);
+      if (this.state === 'chase') { this.offSince = Math.max(this.offSince, this.now - 14); const t = this.target && this.others.find((o) => o.id === this.targetId); if (t && t.main && t.v > 15 && this.now > this.nextOut) { this.nextOut = this.now + 3; this.dropTarget(); this.path = null; this.goRoad(); } return; }
+      if (this.now - this.offSince > 22 || (this.spot >= 0 && Math.hypot(this.city.hideSpots[this.spot].pos[0] - this.px, this.city.hideSpots[this.spot].pos[2] - this.pz) > 200) || !this.path) { this.path = null; this.goRoad(); }
+      return;
+    }
+
+    this.state = 'road';
+    // who can we see
+    let prey = null, pg = 0, ps = 1e9;
+    for (const o of this.others) {
+      if (o.car.team !== 'blue') continue;
+      const g = this.way(me.s, o.s); if (g > 260 || g < -45) continue;
+      const known = this.hunt?.id === o.id, tame = o.main && o.v < 37 && o.v > 18;                 // passes for one of the crowd
+      if (!known && g > (tame ? 70 + 55 * this.skill : 150 + 100 * this.skill)) continue;
+      if (!o.main && g > 110) continue;
+      let sc = Math.abs(g) + (g < 0 ? 70 : 0) - (known ? 60 : 0); for (const [d2, id] of this.nav.chasers) if (id === o.id && d2 !== this) sc += 45;
+      if (sc < ps && this.sees(o.car.vehicle.position)) { ps = sc; prey = o; pg = g; }
+    }
+    if (prey) { this.hunt = { id: prey.id, t: this.now, s: prey.s, u: prey.u, v: prey.v, main: prey.main, seen: true }; this.nav.chasers.set(this, prey.id); const p = prey.car.vehicle.position; this.heard.set(prey.id, { t: this.now, s: prey.s, u: prey.u, v: prey.v, main: prey.main, x: p.x, y: p.y, z: p.z }); }
+    else {
+      if (this.hunt?.seen) this.hunt.seen = false;
+      // otherwise the best of what the horns gave away
+      let bs = 1e9, pick = null, pid = null;
+      for (const [id, h] of this.heard) {
+        const age = this.now - h.t; let d = h.main ? this.onward(me.s, h.s + h.v * age) : this.onward(me.s, h.s - 120);
+        if (d > L - 300 && h.main && this.now > this.goOn) d = (L - d) * 2 + 150;                                                       // just behind us: let it come
+        let sc = d + age * 25 - (this.hunt?.id === id ? 300 : 0); for (const [d2, i2] of this.nav.chasers) if (i2 === id && d2 !== this) sc += 1300;
+        if (sc < bs) { bs = sc; pick = h; pid = id; }
+      }
+      this.hunt = pick ? { id: pid, t: pick.t, s: pick.s + pick.v * (this.now - pick.t) * (pick.main ? 1 : 0), u: pick.u, v: pick.v, main: pick.main, h: pick } : null;
+      if (pid) this.nav.chasers.set(this, pid); else this.nav.chasers.delete(this);
+    }
+    const Q = this.hunt; let want = top * 0.93, line = null;
+    this.hurry = false;
+    if (Q && !Q.main) { // parked up somewhere: take that exit
+      const at = Q.h || this.heard.get(Q.id);
+      if (at && (!this.turnoff || this.turnoff.id !== Q.id || this.turnoff.t !== at.t)) { if (this.leaveFor([at.x, at.y, at.z])) { this.turnoff.id = Q.id; this.turnoff.t = at.t; } }
+    } else if (this.turnoff && (Q || this.turnoff.id)) this.turnoff = null;
+    if (!Q && !this.turnoff && this.now > this.planT) { this.planT = this.now + 14 + this.rand() * 14; if (this.rand() < 0.5) this.checkExit(); }
+    if (this.minding('search')) { this.searchLeft = 3; this.seen.x = this.path[this.path.length - 1][0]; this.seen.z = this.path[this.path.length - 1][2]; return; }
+    if (Q && Q.main) {
+      let g = prey ? pg : this.way(me.s, Q.s); if (g < (prey || this.now < this.goOn ? -60 : -300)) g += L;
+      if (g < -4) { this.waited += THINK * H; if (this.waited > 14) { this.waited = 0; this.goOn = this.now + 45; } } else this.waited = Math.max(0, this.waited - THINK * H * 0.3);
+      Q.g = g;                 // more than a little behind us is ahead, the long way round
+      want = top + 5; this.hurry = g > 14 && (prey ? g < 170 : true) || (prey && g > 5);
+      if (g < -4) { want = clamp((Q.v || 30) - 9 - 5 * Math.min(1, -g / 60), 20, 34); this.hurry = false; }         // overshot, or it is behind us: wait for it
+      if (prey && g < 48 && g > -14) {
+        const lead = clamp(g / 30, 0.1, 0.9); line = Q.u + clamp(prey.vu, -6, 6) * lead * (0.4 + 0.6 * this.skill);
+        want = Q.v + clamp(g * 0.55 + 7, -6, 16); if (Math.abs(g) < 4.5) want = Q.v + g * 0.6;
+      }
+    }
+    want = this.turnSpeed(want); this.roadWant = want; this.lineUp = line;
+    this.pickLane(cars, want, (u) => {
+      let c = this.turnPref(u);
+      if (line !== null) c -= Math.abs(u - line) * (2.6 - Math.min(1.6, Math.abs(pg) / 30));
+      else if (Q?.main && Q.g < -40) c -= Math.abs(u - 13) * 0.4;                         // wait on the slow side
+      else if (Q?.main && Q.g > 0 && Q.g < 160) c -= Math.abs(u - Q.u) * 0.35;
+      return c;
+    }, prey?.id);
+  }
+  /** Just rejoining: still notice a blue car right here. */
+  glance(cars) {
+    for (const c of cars) { if (c.team !== 'blue' || c.alive === false) continue; const p = c.vehicle.position, d = Math.hypot(p.x - this.px, p.z - this.pz); if (d < 32 && Math.abs(p.y - this.py) < 5 && this.sees(p)) { this.state = 'patrol'; this.path = null; this.offSince = this.now - 10; return; } }
+  }
+  /** Nothing to go on: look into a hiding place somewhere ahead. */
+  checkExit() {
+    const spots = this.city.hideSpots, nav = this.nav; let best = -1, bs = 1e9;
+    for (let k = 0; k < 12; k++) {
+      const i = Math.floor(this.rand() * spots.length); if (nav.badSpot[i] > 1 || !this.leaveFor(spots[i].pos, i)) continue;
+      const d = this.onward(this.at.s, this.turnoff.s), o = this.claimer(i); if (d < 200) continue;
+      const sc = d + Math.max(0, 90 - (this.now - nav.checked[i])) * 20 + (o && o._role === 'seeker' ? 1500 : 0); if (sc < bs) { bs = sc; best = i; }
+    }
+    this.turnoff = null; if (best >= 0) this.leaveFor(spots[best].pos, best);
+  }
+
+  /** Back on the hard shoulder, facing the right way, where nobody is. */
+  rescueRoad(cars) {
+    const me = this.at, L = this.lap;
+    if (this.mode === 'off' && Math.abs(me.u) > (L.half || 18.5) + 5 && this.state !== 'merge') return false;       // in a yard the ordinary way will do
+    for (const c of cars) if (c.vehicle !== this.vehicle && c.alive !== false && c.vehicle.position.distanceTo && c.vehicle.position.distanceTo(this.vehicle.position) < 45 && this.stuckN < 14) return true;
+    for (let k = 0; k < 24; k++) {
+      const s = me.s + 14 + k * 9, u = (k % 2 ? -1 : 1) * ((L.half || 18.5) + 1.7); if (this.solid(s, u)) continue;
+      const f = L.frame(s, this.fr), x = f.x + f.rx * u, y = f.y + (f.bank || 0) * u, z = f.z + f.rz * u;
+      if (cars.some((c) => c.vehicle !== this.vehicle && Math.hypot(c.vehicle.position.x - x, c.vehicle.position.z - z) < 9)) continue;
+      if (this.rolling().some((o) => Math.abs(this.way(s, o.s)) < 14 && Math.abs(o.u - u) < 3)) continue;
+      const up = this.hit(x, y + 0.6, z, f.tx, 0, f.tz, 10); if (up) continue;
+      this.vehicle.respawn?.([x, y + 0.1, z], Math.atan2(-f.tx, -f.tz), { keepDamage: true });
+      this.stuckN = 0; this.path = null; this.mode = 'road'; this.state = 'road'; this.laneU = null; this.turnoff = null; this.locS = undefined; return true;
+    }
+    return false;
   }
 
   /* ---------------------------------------------------------------- odds and ends */
@@ -1480,6 +1895,7 @@ export class BotDriver {
 
   /** Last resort, only when nobody can be looking: put the car back on the road. */
   rescue(cars, move = false) {
+    if (this.lap && this.rescueRoad(cars)) return;
     for (const c of cars) {
       if (c.vehicle === this.vehicle || c.alive === false) continue;
       const p = c.vehicle.position;

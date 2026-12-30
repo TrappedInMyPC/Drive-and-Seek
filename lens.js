@@ -1,5 +1,5 @@
 // Stylised splashes on the camera lens: a small 2D canvas under the HUD that only works while something is on it.
-import { clamp } from './config.js?v=myamfccv';
+import { clamp } from './config.js?v=myarc0hm';
 
 const LIFE = 5;
 export class LensSplat {
