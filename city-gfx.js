@@ -1,7 +1,7 @@
 // Geometry builder (visuals + colliders from the same calls), the shared city material, sky and baked top-down light map.
 import * as THREE from 'three';
-import { GROUPS } from './config.js?v=mybkgbni';
-import { L, TILE, ROUGH, LAYERS } from './city-tex.js?v=mybkgbni';
+import { GROUPS } from './config.js?v=mybxdgom';
+import { L, TILE, ROUGH, LAYERS } from './city-tex.js?v=mybxdgom';
 
 const CELL = 64;
 const lin = v => { v /= 255; return Math.round(255 * (v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)); };

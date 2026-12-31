@@ -1,17 +1,17 @@
 // Ten Lane Highway: a 6.6 km loop of motorway at dusk that never seems to end. Same returned interface as city.js and fern.js; hide and seek rules.
 import * as THREE from 'three';
-import { rng, clamp, GROUPS } from './config.js?v=mybkgbni';
-import { makeTextures, L } from './city-tex.js?v=mybkgbni';
-import { Builder, freeBuf, bakeMap, makeMaterial } from './city-gfx.js?v=mybkgbni';
-import { NO_BREAKS } from './city-break.js?v=mybkgbni';
-import { warmFog } from './track-gfx.js?v=mybkgbni';
-import * as M from './hwy-map.js?v=mybkgbni';
-import { HwyBuilder, roadMaterial, dryLand, makeSigns, signMaterial, makeSky, makeGlow, Oncoming, CHUNK, CHUNKS } from './hwy-gfx.js?v=mybkgbni';
-import { kitRoad, layoutRoad, GALLERY, BAYS } from './hwy-layout.js?v=mybkgbni';
-import { places } from './hwy-places.js?v=mybkgbni';
-import { WATER, PL, onDeck } from './hwy-ground.js?v=mybkgbni';
-import { floorIndex, buildGraph } from './hwy-nav.js?v=mybkgbni';
-import { FernProps, KINDS } from './fern-props.js?v=mybkgbni';
+import { rng, clamp, GROUPS } from './config.js?v=mybxdgom';
+import { makeTextures, L } from './city-tex.js?v=mybxdgom';
+import { Builder, freeBuf, bakeMap, makeMaterial } from './city-gfx.js?v=mybxdgom';
+import { NO_BREAKS } from './city-break.js?v=mybxdgom';
+import { warmFog } from './track-gfx.js?v=mybxdgom';
+import * as M from './hwy-map.js?v=mybxdgom';
+import { HwyBuilder, roadMaterial, dryLand, makeSigns, signMaterial, makeSky, makeGlow, Oncoming, CHUNK, CHUNKS } from './hwy-gfx.js?v=mybxdgom';
+import { kitRoad, layoutRoad, GALLERY, BAYS } from './hwy-layout.js?v=mybxdgom';
+import { places } from './hwy-places.js?v=mybxdgom';
+import { WATER, PL, onDeck } from './hwy-ground.js?v=mybxdgom';
+import { floorIndex, buildGraph } from './hwy-nav.js?v=mybxdgom';
+import { FernProps, KINDS } from './fern-props.js?v=mybxdgom';
 
 const tick = () => new Promise((r) => setTimeout(r)), { LEN, EDGE, TUNNEL, wrap, gap } = M;
 Object.assign(KINDS, {
@@ -59,7 +59,7 @@ export async function buildHighway(ctx, { seed = 7, onProgress = () => {} } = {}
   // ---- things that move ----------------------------------------------------------------------------------------------------------
   const strip = ({ pos, yaw, name }) => ({ ...(name ? { name } : {}), pos: [pos[0], floorY(pos[0], pos[2], pos[1] + .2), pos[2]], yaw }), spawns = { seekers: data.spawns.seekers.map(strip), hiders: data.spawns.hiders.map(strip), menu: strip(data.spawns.menu) }, hideSpots = data.hides.map(strip);
   const props = new FernProps({ ctx, root, mat, B, data, floorY, avoid: [...spawns.seekers, ...spawns.hiders, spawns.menu, ...hideSpots], count: 999, lvl }); mark('props'); onProgress(.93);
-  let traffic = null; try { const { Traffic } = await import('./hwy-traffic.js?v=mybkgbni'); traffic = new Traffic(ctx, root, M, { quality: q, seed }); } catch (e) { if (!/fetch|import|resolve|find module/i.test(String(e?.message))) console.error('traffic', e); } mark('traffic');
+  let traffic = null; try { const { Traffic } = await import('./hwy-traffic.js?v=mybxdgom'); traffic = new Traffic(ctx, root, M, { quality: q, seed }); } catch (e) { if (!/fetch|import|resolve|find module/i.test(String(e?.message))) console.error('traffic', e); } mark('traffic');
   const VIEW = low ? 640 : q === 'med' ? 820 : 980, FAR = low ? 150 : q === 'med' ? 260 : 400, nm = new Set(); traffic?.onNearMiss?.((e) => { for (const f of nm) f(e); });
   const lx = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), sunDir).normalize(), ly = new THREE.Vector3().crossVectors(sunDir, lx).normalize(), v = new THREE.Vector3(), cam = new THREE.Vector3(); let sNow = 0;
   const map = {

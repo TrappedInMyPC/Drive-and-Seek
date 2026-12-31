@@ -13,7 +13,51 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Drive &amp; Seek">
-<link rel="stylesheet" href="./style.css?v=mybkgbni">
+<script>
+// Phones always play sideways. While the screen is upright the whole page is turned a quarter turn clockwise, so it works even
+// where the browser may not turn the screen itself (iPhone, rotation lock, inside an app). It turns upright only while typing,
+// to match the keyboard. window.sideways: on, width() and height() of the page as drawn, x(e)/y(e) and rect(el) in its own terms.
+{
+  const root = document.documentElement, typing = 'input:not([type=range])';
+  const phone = () => matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) <= 620;
+  const S = window.sideways = {
+    on: false,
+    width: () => (S.on ? innerHeight : innerWidth), height: () => (S.on ? innerWidth : innerHeight),
+    x: e => (S.on ? e.clientY : e.clientX), y: e => (S.on ? innerWidth - e.clientX : e.clientY),
+    rect(el) {
+      const r = el.getBoundingClientRect(); if (!S.on) return r;
+      const left = r.top, top = innerWidth - r.right, width = r.height, height = r.width;
+      return { left, top, width, height, right: left + width, bottom: top + height };
+    },
+    css() { // size rules must judge the turned page, not the screen
+      const swap = { width: 'height', height: 'width', portrait: 'landscape', landscape: 'portrait' };
+      let rules; try { rules = link.sheet?.cssRules; } catch { /* not readable */ }
+      for (const r of rules || []) {
+        if (!r.media) continue;
+        r.own ||= r.media.mediaText;
+        const want = S.on ? r.own.replace(/\b(width|height|portrait|landscape)\b/g, w => swap[w]) : r.own;
+        if (r.is !== want) { r.media.mediaText = want; r.is = want; }
+      }
+    },
+    check() {
+      const type = !!document.activeElement?.matches?.(typing), was = S.on;
+      S.on = phone() && !type && !S.held && innerHeight > innerWidth;
+      root.classList.toggle('sideways', S.on);
+      root.style.setProperty('--long', innerHeight + 'px'); root.style.setProperty('--short', innerWidth + 'px');
+      S.css();
+      if (was !== S.on) dispatchEvent(new Event('sideways'));
+    },
+  };
+  let link = { };
+  addEventListener('resize', S.check);
+  addEventListener('focusin', S.check);
+  // stay put for a moment after typing, so a tap that ends it still lands on its button
+  addEventListener('focusout', e => { if (!e.target.matches?.(typing)) return; S.held = 1; clearTimeout(S.wait); S.wait = setTimeout(() => { S.held = 0; S.check(); }, 400); });
+  S.use = el => { link = el; S.check(); };
+  S.check();
+}
+</script>
+<link rel="stylesheet" href="./style.css?v=mybxdgom" onload="sideways.use(this)">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Overpass:wght@500;700;800&display=swap">
 <script type="importmap">
@@ -54,7 +98,7 @@
     ['./lib/three/build/three.module.js', 160],
     ...['p2p-room', 'audio', 'bots', 'city', 'city-break', 'city-east', 'city-gfx', 'city-hazards', 'city-kit', 'city-layout', 'city-props', 'city-tex', 'config', 'decals', 'city-fun', 'driver-icons', 'fx', 
       'input', 'lens', 'match', 'net', 'peds', 'track', 'track-geom', 'track-gfx', 'track-hazards', 'track-layout', 'track-props', 'ui', 'vehicle', 
-      'vehicle-body', 'vehicle-drivers', 'vehicle-faces', 'vehicle-livery', 'police', 'vehicle-materials', 'vehicle-mesh', 'vehicle-styles', 'vehicle-wheels'].map(n => ['./' + n + '.js?v=mybkgbni', 30]),
+      'vehicle-body', 'vehicle-drivers', 'vehicle-faces', 'vehicle-livery', 'police', 'vehicle-materials', 'vehicle-mesh', 'vehicle-styles', 'vehicle-wheels'].map(n => ['./' + n + '.js?v=mybxdgom', 30]),
   ];
   const total = files.reduce((s, f) => s + f[1], 0);
   const label = document.getElementById('boot-label'), road = document.getElementById('boot-road');
@@ -78,6 +122,6 @@
   }
 }
 </script>
-<script type="module" src="./main.js?v=mybkgbni" onerror="__boot.fail()"></script>
+<script type="module" src="./main.js?v=mybxdgom" onerror="__boot.fail()"></script>
 </body>
 </html>

@@ -1,13 +1,13 @@
 // The city: physical world, visuals, light, breakable street furniture, navigation graph and minimap.
 import * as THREE from 'three';
-import { rng, clamp } from './config.js?v=mybkgbni';
-import { makeTextures, L } from './city-tex.js?v=mybkgbni';
-import { Builder, freeBuf, bakeMap, makeMaterial, makeSky } from './city-gfx.js?v=mybkgbni';
-import { layout, HALF, WATER_Y, RIVER_Y } from './city-layout.js?v=mybkgbni';
-import { Props, makeBlocker } from './city-props.js?v=mybkgbni';
-import { Hazards, bridgeEdges } from './city-hazards.js?v=mybkgbni';
-import { Breaks } from './city-break.js?v=mybkgbni';
-import { Fun, FUN_ZONES, RAIL, BOWL, SAW } from './city-fun.js?v=mybkgbni';
+import { rng, clamp } from './config.js?v=mybxdgom';
+import { makeTextures, L } from './city-tex.js?v=mybxdgom';
+import { Builder, freeBuf, bakeMap, makeMaterial, makeSky } from './city-gfx.js?v=mybxdgom';
+import { layout, HALF, WATER_Y, RIVER_Y } from './city-layout.js?v=mybxdgom';
+import { Props, makeBlocker } from './city-props.js?v=mybxdgom';
+import { Hazards, bridgeEdges } from './city-hazards.js?v=mybxdgom';
+import { Breaks } from './city-break.js?v=mybxdgom';
+import { Fun, FUN_ZONES, RAIL, BOWL, SAW } from './city-fun.js?v=mybxdgom';
 
 const tick = () => new Promise(r => setTimeout(r));
 

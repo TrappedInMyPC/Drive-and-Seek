@@ -10,6 +10,9 @@
 //
 // Any element inside uiRoot with data-act="repair|recover|camera|lights|pause|honk" also works as a button.
 
+// an upright phone draws the page sideways (index.html): fingers are read in the page's own directions
+const px = e => (window.sideways ? window.sideways.x(e) : e.clientX), py = e => (window.sideways ? window.sideways.y(e) : e.clientY);
+const rectOf = el => (window.sideways ? window.sideways.rect(el) : el.getBoundingClientRect()), pageW = () => window.sideways?.width() ?? innerWidth;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 const KEYS = {
@@ -217,6 +220,7 @@ export class Input {
     }, opt);
     const drop = () => this.releaseAll();
     addEventListener('blur', drop, opt);
+    addEventListener('sideways', drop, opt);
     addEventListener('pagehide', drop, opt);
     document.addEventListener('visibilitychange', () => { if (document.hidden) drop(); }, opt);
     addEventListener('pointerdown', e => { if (e.pointerType === 'touch') this._device('touch'); }, { ...opt, capture: true });
@@ -294,7 +298,7 @@ export class Input {
   }
   _measure() {
     this.rects = {};
-    for (const id in this.pads) { const r = this.pads[id].getBoundingClientRect(); if (r.width) this.rects[id] = r; }
+    for (const id in this.pads) { const r = rectOf(this.pads[id]); if (r.width) this.rects[id] = r; }
   }
 
   _touchStart(e) {
@@ -302,10 +306,10 @@ export class Input {
     if (e.pointerType === 'mouse' && e.button) return;
     try { this.layer.setPointerCapture(e.pointerId); } catch { /* synthetic or ended pointer */ }
     if (!this.touches.size) this._measure();
-    const x = e.clientX, y = e.clientY, hit = this._hit(x, y);
+    const x = px(e), y = py(e), hit = this._hit(x, y);
     let t;
     if (hit.length) t = { kind: 'pads', on: hit };
-    else if (this.options.touchSteer === 'stick' && x < innerWidth * 0.46 && ![...this.touches.values()].some(v => v.kind === 'stick')) {
+    else if (this.options.touchSteer === 'stick' && x < pageW() * 0.46 && ![...this.touches.values()].some(v => v.kind === 'stick')) {
       t = { kind: 'stick', ox: x, oy: y, x: 0, y: 0 };
     } else if (![...this.touches.values()].some(v => v.kind === 'look')) {
       t = { kind: 'look', x, y, far: 0, at: performance.now() };
@@ -321,20 +325,20 @@ export class Input {
     const t = this.touches.get(e.pointerId);
     if (!t) return;
     if (t.kind === 'look') {
-      const mx = e.clientX - t.x, my = e.clientY - t.y, d = Math.hypot(mx, my);
-      t.x = e.clientX; t.y = e.clientY; t.far += d;
-      this._turn(mx * 0.0075, my * 0.006, d);
+      const cx = px(e), cy = py(e), mx = cx - t.x, my = cy - t.y, d = Math.hypot(mx, my);
+      t.x = cx; t.y = cy; t.far += d;
+      this._turn(mx * 0.0075, my * 0.006, t.far >= TAKE ? 99 : d);   // a slow drag counts too
       return;
     }
-    const dx = e.clientX - t.ox, dy = e.clientY - t.oy;
+    const cx = px(e), cy = py(e), dx = cx - t.ox, dy = cy - t.oy;
     if (t.kind === 'stick') {
       // the base follows a thumb that wanders past the rim, so steering back responds at once
       const d = Math.hypot(dx, dy), over = d - STICK_R * 1.25;
       if (over > 0) { t.ox += dx / d * over; t.oy += dy / d * over; }
-      t.x = clamp((e.clientX - t.ox) / STICK_R, -1, 1); t.y = clamp((e.clientY - t.oy) / STICK_R, -1, 1);
+      t.x = clamp((cx - t.ox) / STICK_R, -1, 1); t.y = clamp((cy - t.oy) / STICK_R, -1, 1);
       this._drawStick(t);
     } else { // sliding a thumb from pedal to pedal; one-shot buttons need a fresh tap
-      const on = this._hit(e.clientX, e.clientY).filter(id => !EDGE.has(id) || t.on.includes(id));
+      const on = this._hit(cx, cy).filter(id => !EDGE.has(id) || t.on.includes(id));
       if (on.join() !== t.on.join()) { t.on = on; this._syncPads(); }
     }
   }
@@ -358,7 +362,7 @@ export class Input {
     this.stick.classList.toggle('on', !!t);
     if (!t) { s.transform = ''; k.transform = ''; this.home = null; return; }
     if (!this.home) { // rest position, read once per grab
-      s.transform = ''; const r = this.stick.getBoundingClientRect();
+      s.transform = ''; const r = rectOf(this.stick);
       this.home = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
     }
     s.transform = `translate(${t.ox - this.home.x}px,${t.oy - this.home.y}px)`;

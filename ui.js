@@ -1,7 +1,7 @@
 // Menus and HUD. All DOM is built here inside `root`; text from other players only ever goes through textContent.
-import { DEFAULT_SETTINGS, DRIVERS, clamp } from './config.js?v=mybkgbni';
-import { FACES } from './driver-icons.js?v=mybkgbni'; // head and shoulders, one per driver
-import * as DECALS from './decals.js?v=mybkgbni';
+import { DEFAULT_SETTINGS, DRIVERS, clamp } from './config.js?v=mybxdgom';
+import { FACES } from './driver-icons.js?v=mybxdgom'; // head and shoulders, one per driver
+import * as DECALS from './decals.js?v=mybxdgom';
 
 
 // ---- small DOM helpers ----
@@ -610,10 +610,10 @@ export class UI extends EventTarget {
     if (!list.length) return false;
     if (!list.includes(at)) { (box.querySelector('.go:not(:disabled),.body [aria-checked=true]') || list[0]).focus(); return true; }
     if (dx && at.type === 'range') { at.value = +at.value + dx * (+at.step || 1); at.dispatchEvent(new Event('input', { bubbles: true })); return true; }
-    const a = at.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2; let best = null, top = 1e9;
+    const box2 = el => (window.sideways ? window.sideways.rect(el) : el.getBoundingClientRect()), a = box2(at), ax = a.left + a.width / 2, ay = a.top + a.height / 2; let best = null, top = 1e9;
     for (const e of list) {
       if (e === at) continue;
-      const r = e.getBoundingClientRect();
+      const r = box2(e);
       const along = dx ? (dx > 0 ? r.left - a.right : a.left - r.right) : dy > 0 ? r.top - a.bottom : a.top - r.bottom; if (along < -6) continue;
       const across = dx ? Math.max(0, r.top - ay, ay - r.bottom) : Math.max(0, r.left - ax, ax - r.right), off = dx ? Math.abs(r.top + r.height / 2 - ay) : Math.abs(r.left + r.width / 2 - ax);
       const cost = Math.max(0, along) + across * 3 + off * 0.2; if (cost < top) { top = cost; best = e; }
@@ -646,6 +646,13 @@ export class UI extends EventTarget {
   _slider(label, id, value, min, max, step, put) {
     const el = h('input', { id, type: 'range', min, max, step }), paint = () => el.style.setProperty('--v', (el.value - min) / (max - min) * 100 + '%');
     el.value = num(value, 1); paint(); el.addEventListener('input', () => { paint(); put(Math.round(el.value * 100) / 100); });
+    // on a page drawn sideways the browser takes a finger along the slider for a scroll, so follow it here
+    const drag = e => {
+      const w = window.sideways; if (!w?.on || e.pointerType === 'mouse' || !e.buttons) return;
+      const r = w.rect(el), k = Math.min(1, Math.max(0, (w.x(e) - r.left - 14) / (r.width - 28))), was = el.value; el.value = min + k * (max - min);
+      if (el.value !== was) el.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    el.addEventListener('pointermove', drag);
     return h('label.rule', { htmlFor: id }, h('span', { textContent: label }), el);
   }
   _credits() {
@@ -835,7 +842,7 @@ export class UI extends EventTarget {
     this._hide(e.watch, !spec); this._set(this.root, 'spec', spec, v => this.root.classList.toggle('is-spectating', v));
     if (spec) this._text(e.watchName, str(d.spectating, 16) || 'the city');
     if (!this._rotated && !d.blindfold && !held && now - (this._rotAt || 0) > 300) {
-      this._rotAt = now; this._hide(e.rotate, !(this.root.classList.contains('is-touch') && innerHeight > innerWidth && e.air.hidden));
+      this._rotAt = now; this._hide(e.rotate, !(this.root.classList.contains('is-touch') && !window.sideways?.on && innerHeight > innerWidth && e.air.hidden));
     } else if (d.blindfold || held) this._hide(e.rotate, true);
     if (d.minimap && !d.blindfold && now - this._map.at > 48) { this._map.at = now; this._drawMap(d.minimap, team); }
   }

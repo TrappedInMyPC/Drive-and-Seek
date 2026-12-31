@@ -5,29 +5,29 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { H, GRAVITY, GROUPS, DRIVERS, clamp } from './config.js?v=mybkgbni';
-import { buildCity } from './city.js?v=mybkgbni';
-import { buildTrack } from './track.js?v=mybkgbni';
-import { Vehicle, STYLES } from './vehicle.js?v=mybkgbni';
-import { teach } from './p2p-room.js?v=mybkgbni';
-import { Net, defaultsFor } from './net.js?v=mybkgbni';
-import { Match } from './match.js?v=mybkgbni';
-import { UI } from './ui.js?v=mybkgbni';
-import { Input } from './input.js?v=mybkgbni';
-import { Audio2 } from './audio.js?v=mybkgbni';
-import { BotDriver } from './bots.js?v=mybkgbni';
-import { FX, ChaseCam } from './fx.js?v=mybkgbni';
-import { Pedestrians } from './peds.js?v=mybkgbni';
-import { LensSplat } from './lens.js?v=mybkgbni';
-import { PoliceKit } from './police.js?v=mybkgbni';
-import * as decalBook from './decals.js?v=mybkgbni';
-import { setCleanDrivers } from './vehicle-drivers.js?v=mybkgbni';
+import { H, GRAVITY, GROUPS, DRIVERS, clamp } from './config.js?v=mybxdgom';
+import { buildCity } from './city.js?v=mybxdgom';
+import { buildTrack } from './track.js?v=mybxdgom';
+import { Vehicle, STYLES } from './vehicle.js?v=mybxdgom';
+import { teach } from './p2p-room.js?v=mybxdgom';
+import { Net, defaultsFor } from './net.js?v=mybxdgom';
+import { Match } from './match.js?v=mybxdgom';
+import { UI } from './ui.js?v=mybxdgom';
+import { Input } from './input.js?v=mybxdgom';
+import { Audio2 } from './audio.js?v=mybxdgom';
+import { BotDriver } from './bots.js?v=mybxdgom';
+import { FX, ChaseCam } from './fx.js?v=mybxdgom';
+import { Pedestrians } from './peds.js?v=mybxdgom';
+import { LensSplat } from './lens.js?v=mybxdgom';
+import { PoliceKit } from './police.js?v=mybxdgom';
+import * as decalBook from './decals.js?v=mybxdgom';
+import { setCleanDrivers } from './vehicle-drivers.js?v=mybxdgom';
 
 const CITY_SEED = 7;
 const MAPS = {
   city: { name: 'City', build: buildCity, blurb: 'Alleys, tunnels, traffic and walls you can smash through. Hide, then outrun them.' },
-  fernandina: { name: 'Fernandina Beach', build: async (...a) => (await import('./fern.js?v=mybkgbni')).buildFernandina(...a), blurb: 'Downtown on Amelia Island: Centre Street, the harbour and the old depot. City rules.' },
-  highway: { name: 'Ten Lane Highway', build: async (...a) => (await import('./hwy.js?v=mybkgbni')).buildHighway(...a), blurb: 'Ten lanes of traffic and no end to the road. Hiders get ten seconds. Weave, blend in, take an exit, do not get caught.' },
+  fernandina: { name: 'Fernandina Beach', build: async (...a) => (await import('./fern.js?v=mybxdgom')).buildFernandina(...a), blurb: 'Downtown on Amelia Island: Centre Street, the harbour and the old depot. City rules.' },
+  highway: { name: 'Ten Lane Highway', build: async (...a) => (await import('./hwy.js?v=mybxdgom')).buildHighway(...a), blurb: 'Ten lanes of traffic and no end to the road. Hiders get ten seconds. Weave, blend in, take an exit, do not get caught.' },
   speedway: { name: 'Speedway', build: buildTrack, blurb: 'No hiding, just outrun them. One touch or too much damage and you explode. No repairs.' },
 };
 const CAMERA_NAMES = { chase: 'Close behind', far: 'Far behind', cockpit: 'Driver’s seat', hood: 'Bonnet', bumper: 'Bumper' };
@@ -861,7 +861,7 @@ async function boot() {
   audio.preload?.(prefs.style);
   ui.setMaps?.(Object.entries(MAPS).map(([id, m]) => ({ id, name: m.name, blurb: m.blurb, preview: null })));
   go('home'); showGarage();
-  addEventListener('resize', resize);
+  addEventListener('resize', resize); addEventListener('sideways', resize);
   new ResizeObserver(resize).observe(canvas);
   last = performance.now();
   requestAnimationFrame(frame);
