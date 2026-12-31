@@ -1,9 +1,9 @@
 // The Ten Lane Highway itself: surface, land, bridges, barriers, slip roads, lamps and the tunnel. Places to hide are in hwy-places.js.
-import { L, TILE } from './city-tex.js?v=myaveyj1';
-import * as M from './hwy-map.js?v=myaveyj1';
-import { CHUNK } from './hwy-gfx.js?v=myaveyj1';
-import { POOLS } from './hwy-places.js?v=myaveyj1';
-import { makeGround, US, ROW, ROWS, PL, PR, DECKS, WATER, onDeck, inMountain } from './hwy-ground.js?v=myaveyj1';
+import { L, TILE } from './city-tex.js?v=myaylimg';
+import * as M from './hwy-map.js?v=myaylimg';
+import { CHUNK } from './hwy-gfx.js?v=myaylimg';
+import { POOLS } from './hwy-places.js?v=myaylimg';
+import { makeGround, US, ROW, ROWS, PL, PR, DECKS, WATER, onDeck, inMountain } from './hwy-ground.js?v=myaylimg';
 
 const ENDS = { svcOff: [[1, 1]], svcOn: [[0, -1]], mapleOff: [[1, 1]], mapleOn: [[0, -1]] };   // slips that finish on open ground get a small apron
 const PI = Math.PI, { LEN, wrap, gap, frame, pos, roadY, EDGE, HALF_ROAD, TUNNEL, WORKS } = M, cl = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;

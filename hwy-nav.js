@@ -1,6 +1,6 @@
 // Ten Lane Highway: ground heights and the driving network. Edges of the main road run one way: from the first node to the second.
-import * as M from './hwy-map.js?v=myaveyj1';
-import { WATER } from './hwy-ground.js?v=myaveyj1';
+import * as M from './hwy-map.js?v=myaylimg';
+import { WATER } from './hwy-ground.js?v=myaylimg';
 const { LEN, wrap, gap, roadY, pos, EDGE } = M;
 
 export function floorIndex(B, data, ground) { // highest drivable surface at (x,z) not above hint + .7

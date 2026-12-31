@@ -1,4 +1,4 @@
-import { OWN_SIDE } from './vehicle-body.js?v=myaveyj1';
+import { OWN_SIDE } from './vehicle-body.js?v=myaylimg';
 // Noses, tails and extras of styles 4-11. Each fascia is tiled into cells over (a: -1..1 across, v: 0..1 up).
 const wing = ({ B, M, low }, y, z, w, ch, posts, mat, drop = 0.0) => { // aerofoil on two posts, part of the boot
   B.patch((a, k) => { const t = k * Math.PI * 2, c = Math.cos(t), s = Math.sin(t); return [a * w, y + s * 0.018 * (0.6 + 0.4 * c) + (c + 1) * 0.5 * 0.0 - (1 - c) * 0.012 - drop * a * a, z - c * ch]; }, Array.from({ length: (low ? 4 : 8) + 1 }, (_, i, N = low ? 4 : 8) => i / N * 2 - 1), low ? 6 : 10, mat, { panel: 3, group: 'wing', solid: true });

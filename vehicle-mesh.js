@@ -1,13 +1,13 @@
 // Procedural car models. Every car is a set of curved surface patches with real shut lines between them, merged into one
 // geometry with per-vertex material data, so a whole body with trim, lamps and interior is a single draw call.
 import * as THREE from 'three';
-import { DRIVERS } from './config.js?v=myaveyj1';
-import { STYLES, COM_H, PANELS } from './vehicle-styles.js?v=myaveyj1';
-import { shapeOf, buildBody } from './vehicle-body.js?v=myaveyj1';
-import { buildWheel, buildHub } from './vehicle-wheels.js?v=myaveyj1';
-import { buildDriver } from './vehicle-drivers.js?v=myaveyj1';
-import { takeLivery, dropLivery, blankDecals } from './vehicle-livery.js?v=myaveyj1';
-import { bodyMaterial, glassMaterial, glowMaterial, shadowMaterial } from './vehicle-materials.js?v=myaveyj1';
+import { DRIVERS } from './config.js?v=myaylimg';
+import { STYLES, COM_H, PANELS } from './vehicle-styles.js?v=myaylimg';
+import { shapeOf, buildBody } from './vehicle-body.js?v=myaylimg';
+import { buildWheel, buildHub } from './vehicle-wheels.js?v=myaylimg';
+import { buildDriver } from './vehicle-drivers.js?v=myaylimg';
+import { takeLivery, dropLivery, blankDecals } from './vehicle-livery.js?v=myaylimg';
+import { bodyMaterial, glassMaterial, glowMaterial, shadowMaterial } from './vehicle-materials.js?v=myaylimg';
 
 const cache = new Map();
 function template(style, quality) {

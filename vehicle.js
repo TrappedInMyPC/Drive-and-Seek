@@ -1,11 +1,11 @@
 // Vehicle: a custom ray-cast car on a rapier dynamic body, its damage state, networking and visuals.
 // Physics runs without a renderer: when ctx.scene is missing (or ctx.headless is set) no meshes are built.
 import * as THREE from 'three';
-import { GRAVITY, TEAM_COLOR, GROUPS, DRIVERS, clamp, lerp, damp } from './config.js?v=myaveyj1';
-import { STYLES, PANELS, COM_H, MASS, panelCentres } from './vehicle-styles.js?v=myaveyj1';
-import { buildCarMesh } from './vehicle-mesh.js?v=myaveyj1';
-import { shapeOf } from './vehicle-body.js?v=myaveyj1';
-import { packDecals, unpackDecals } from './decals.js?v=myaveyj1';
+import { GRAVITY, TEAM_COLOR, GROUPS, DRIVERS, clamp, lerp, damp } from './config.js?v=myaylimg';
+import { STYLES, PANELS, COM_H, MASS, panelCentres } from './vehicle-styles.js?v=myaylimg';
+import { buildCarMesh } from './vehicle-mesh.js?v=myaylimg';
+import { shapeOf } from './vehicle-body.js?v=myaylimg';
+import { packDecals, unpackDecals } from './decals.js?v=myaylimg';
 
 export { STYLES, buildCarMesh, PANELS, COM_H };
 
@@ -116,7 +116,7 @@ export class Vehicle {
     this.boostFuel = 1; this.boosting = false; this._boostLock = false; this._regenWait = 0;
     this.braking = false; this.reversing = false; this.throttle = 0; this.scrape = null;
     this.steerSm = 0; this.steerAngle = 0; this._driftDir = 0; this._grip = 1; this._chi = null; this._chiRate = 0; this.slipAngle = 0;
-    this._restT = 0; this._stuck = 0; this._pre = null; this._crashT = 9; this._crashSum = 0; this._crashPeak = 0;
+    this._restT = 0; this._stuck = this._tipT = this._rightT = 0; this._tried = null; this._pre = null; this._crashT = 9; this._crashSum = 0; this._crashPeak = 0;
     this._landV = 0; this._wobble = 0; this._launchWait = this._launchT = this._looseT = 0; this._noseSm = this._rollSm = 0; this._ahead = null; this._leanSm = 0; this._smashN = 0; this._boostOn = false; this._flameT = this._pushV = 0; this._pushRate = 1; this._flipReset();
     for (const w of this.wheels) { w.staticF = w.staticL = 0; w.spinV = 0; w.slip = w.skid = 0; }
     this._clearDamage(); this.repairCooldown = 0; this.repairing = 0; this._repairT = 0;
@@ -194,6 +194,53 @@ export class Vehicle {
     this.body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
     this.body.setLinvel({ x: 0, y: 0, z: 0 }, true); this.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
     this.position.set(g[0], g[1] + 0.5, g[2]); this.quaternion.identity(); this.velocity.set(0, 0, 0); this.angularVelocity.set(0, 0, 0);
+  }
+
+  /**
+   * On its side or roof and going nowhere: hop and roll back onto the wheels, whatever the player presses. Tyres can touch the
+   * ground sideways, so what they report cannot be trusted here; only the attitude of the body counts.
+   */
+  _selfRight(dt, wd) {
+    const U = this.up, F = this.forward, R = this.right, V = this.velocity, W = this.angularVelocity, G = this._gn;
+    const flat = wd >= 3 ? 1 : U.y, slow = V.lengthSq() < 9;
+    if (this._rightT > 0) {
+      this._rightT -= dt;
+      if (U.y > 0.93 || (this._rightT < 0.9 && flat === 1)) { this._rightT = 0; W.multiplyScalar(0.3); this.body.setAngvel({ x: W.x, y: W.y, z: W.z }, true); return false; }
+      // turn about the axis that brings the roof up the short way; exactly upside down, roll
+      let ax = -U.z, ay = 0, az = U.x, l = Math.hypot(ax, az);
+      if (l < 0.25) { ax = F.x * this._rightDir; ay = F.y * this._rightDir; az = F.z * this._rightDir; l = Math.hypot(ax, ay, az); }
+      const rate = clamp(Math.acos(clamp(U.y, -1, 1)) * 5, 1.2, 5.2) / l, k = Math.min(1, dt * 14);
+      this.body.setAngvel({ x: W.x + (ax * rate - W.x) * k, y: W.y + (ay * rate - W.y) * k, z: W.z + (az * rate - W.z) * k }, true);
+      this._flip.dirty = true;                               // being helped up is not a stunt
+      return true;
+    }
+    this._tipT = flat < 0.55 && slow ? (this._tipT || 0) + dt : 0;
+    if (this._tipT < 0.55) return false;
+    this._tipT = 0; this._rightT = 1.5; this._rightDir = R.y > 0 ? 1 : -1;
+    const up = 3.4 + 0.5 * Math.max(0, this.dims.H - 1.4);
+    V.y = Math.max(V.y, up); this.body.setLinvel({ x: V.x * 0.5, y: V.y, z: V.z * 0.5 }, true);
+    return true;
+  }
+
+  /**
+   * On the throttle and not getting anywhere. Beached (belly on a wall, wheels in the air): the body itself is pushed along.
+   * Wedged: the car may turn on the spot. Tried both ways and still there: a small hop. Pushing against a wall does none of it.
+   */
+  _freeUp(dt, throttle, steer, wd) {
+    const P = this.position, a = this._anchor ||= new THREE.Vector3(1e9, 0, 0), T = this._tried ||= { f: 0, b: 0, hop: 0 };
+    const L = this._lost ||= { p: new THREE.Vector3(1e9, 0, 0), f: 0, b: 0 };     // the same few metres for a long time, forwards and backwards
+    if (this._onPlat || P.distanceToSquared(L.p) > 6) { L.p.copy(P); L.f = L.b = 0; }
+    else if (Math.abs(throttle) > 0.3) { if (throttle > 0) L.f += dt; else L.b += dt; if (L.f > 1.5 && L.b > 1.5 && L.f + L.b > 7) { L.f = L.b = 0; this._emit('marooned', {}); } }
+    if (this._onPlat || P.distanceToSquared(a) > 0.8) { a.copy(P); T.f = T.b = 0; T.hop = Math.max(0, T.hop - 0.5); return null; }
+    if (Math.abs(throttle) < 0.3) return null;
+    if (throttle > 0) T.f += dt; else T.b += dt;
+    const all = T.f + T.b, beached = wd <= 2 && all > 0.45, wedged = T.f > 0.5 && T.b > 0.5;
+    if (wedged && all > 2.2 + T.hop && wd > 0 || beached && all > 1.6 + T.hop) {   // a hop towards where the player wants to go
+      const d = Math.sign(throttle), V = this.velocity, F = this.forward, R = this.right; T.f = T.b = 0.3; T.hop = Math.min(2, T.hop + 0.4);
+      this.body.setLinvel({ x: F.x * d * 2.4 + R.x * steer * 1.6, y: Math.max(V.y, 3.6), z: F.z * d * 2.4 + R.z * steer * 1.6 }, true);
+      this._flip.dirty = true; return null;
+    }
+    return beached || wedged ? { beached, wedged } : null;
   }
 
   /** How far the left wheels reach down (and the right ones tuck up) for the lean, in metres. */
@@ -410,6 +457,7 @@ export class Vehicle {
 
     const dmg = this.damage;
     let wd = this._castWheels(dt);
+    if (free && !dying && this._selfRight(dt, wd)) { wd = 0; for (const w of this.wheels) { w.contact = false; w.load = 0; } }   // being set back on its wheels
     if (free && !dying && this._launchStep(dt, wd)) wd = 0;   // off a kerb or barrier: the wheels let go for a moment
     this.wheelsDown = wd;
     const wasAir = this._airT;
@@ -576,6 +624,13 @@ export class Vehicle {
         angI(0, -clamp((des - yawR) * lerp(3, 6, clamp(sp / 25, 0, 1)), -9, 9) * part, 0);
         if (drift && Math.abs(steer) > 0.3 && throttle > 0 && avF <= 5) angI(0, -(steer * 3 - yawR) * 9 * part, 0);   // donuts
       }
+    }
+
+    // ---- beached or wedged
+    const help = free && !dying && this.up.y > 0.5 ? this._freeUp(dt, throttle, steer, wd) : null;
+    if (help) {
+      if (help.beached && sp < 5) { const G = this._gn, fg = F.dot(G), b = MASS * throttle * 9 * dt; jx += (F.x - G.x * fg) * b; jy += (F.y - G.y * fg) * b + MASS * 2.5 * dt; jz += (F.z - G.z * fg) * b; }
+      if (Math.abs(steer) > 0.2 && sp < 3) angI(0, -clamp((steer * (throttle < 0 ? -1 : 1) * 1.7 - yawR) * 9, -13, 13), 0);
     }
 
     // ---- leaning on the suspension: a target angle, so it can never tip the car over
@@ -850,7 +905,7 @@ export class Vehicle {
     b.setLinvel({ x: 0, y: 0, z: 0 }, true); b.setAngvel({ x: 0, y: 0, z: 0 }, true);
     this._read(); this._pPrev.copy(this.position); this._qPrev.copy(this.quaternion);
     this.group.position.copy(this.position); this.group.quaternion.copy(this.quaternion);
-    this._pre = null; this._restT = 0; this._stuck = 0; this._airT = 0; this.airTime = 0; this._chi = null; this.drifting = false; this._ahead = null; this._looseT = 0; if (this._stop) this._stop.on = false; this._flameT = this._pushV = 0; this._flipReset(); this.steerSm = 0; this._grip = 1;
+    this._pre = null; this._restT = 0; this._stuck = this._tipT = this._rightT = 0; this._tried = null; this._airT = 0; this.airTime = 0; this._chi = null; this.drifting = false; this._ahead = null; this._looseT = 0; if (this._stop) this._stop.on = false; this._flameT = this._pushV = 0; this._flipReset(); this.steerSm = 0; this._grip = 1;
     this._crashT = 0; this._crashSum = 0; this._lastV?.set(0, 0, 0);
   }
 

@@ -1,5 +1,5 @@
 // Construction kit on top of the Builder: buildings, cavities, decks, trees, vehicles, street furniture that never moves.
-import { L } from './city-tex.js?v=myaveyj1';
+import { L } from './city-tex.js?v=myaylimg';
 
 export const BRICKS = [0xa18474, 0xab917a, 0x86706a, 0xb8a58c, 0x907a70, 0xad9888];
 export const STONES = [0xd8c9a8, 0xcfc3ae, 0xc2b8a4, 0xdccfb4];
