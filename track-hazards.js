@@ -1,9 +1,9 @@
 // Moving hazards. Every pose is a pure function of the shared clock, so all players see the same thing without any traffic.
 import * as THREE from 'three';
-import { GROUPS } from './config.js?v=mybxdgom';
-import { L } from './city-tex.js?v=mybxdgom';
-import { Builder, freeBuf } from './city-gfx.js?v=mybxdgom';
-import * as T from './track-geom.js?v=mybxdgom';
+import { GROUPS } from './config.js?v=myc716i1';
+import { L } from './city-tex.js?v=myc716i1';
+import { Builder, freeBuf } from './city-gfx.js?v=myc716i1';
+import * as T from './track-geom.js?v=myc716i1';
 
 const M = new THREE.Matrix4(), MB = new THREE.Matrix4(), Q = new THREE.Quaternion(), QB = new THREE.Quaternion(), V = new THREE.Vector3(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1), UP = new THREE.Vector3(0, 1, 0), AX = new THREE.Vector3(0, 0, 1);
 const TAU = Math.PI * 2, YEL = 0xf0b429, DARK = 0x26292b;

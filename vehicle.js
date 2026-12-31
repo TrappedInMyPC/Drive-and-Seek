@@ -1,11 +1,11 @@
 // Vehicle: a custom ray-cast car on a rapier dynamic body, its damage state, networking and visuals.
 // Physics runs without a renderer: when ctx.scene is missing (or ctx.headless is set) no meshes are built.
 import * as THREE from 'three';
-import { GRAVITY, TEAM_COLOR, GROUPS, DRIVERS, clamp, lerp, damp } from './config.js?v=mybxdgom';
-import { STYLES, PANELS, COM_H, MASS, panelCentres } from './vehicle-styles.js?v=mybxdgom';
-import { buildCarMesh } from './vehicle-mesh.js?v=mybxdgom';
-import { shapeOf } from './vehicle-body.js?v=mybxdgom';
-import { packDecals, unpackDecals } from './decals.js?v=mybxdgom';
+import { GRAVITY, TEAM_COLOR, GROUPS, DRIVERS, clamp, lerp, damp } from './config.js?v=myc716i1';
+import { STYLES, PANELS, COM_H, MASS, panelCentres } from './vehicle-styles.js?v=myc716i1';
+import { buildCarMesh } from './vehicle-mesh.js?v=myc716i1';
+import { shapeOf } from './vehicle-body.js?v=myc716i1';
+import { packDecals, unpackDecals } from './decals.js?v=myc716i1';
 
 export { STYLES, buildCarMesh, PANELS, COM_H };
 
@@ -116,7 +116,7 @@ export class Vehicle {
     this.boostFuel = 1; this.boosting = false; this._boostLock = false; this._regenWait = 0;
     this.braking = false; this.reversing = false; this.throttle = 0; this.scrape = null;
     this.steerSm = 0; this.steerAngle = 0; this._driftDir = 0; this._grip = 1; this._chi = null; this._chiRate = 0; this.slipAngle = 0;
-    this._restT = 0; this._stuck = this._tipT = this._rightT = this._perchT = this._sideT = 0; this._tried = null; this._pre = null; this._crashT = 9; this._crashSum = 0; this._crashPeak = 0;
+    this._leaning = false; this._restT = 0; this._stuck = this._tipT = this._rightT = this._perchT = this._sideT = 0; this._tried = null; this._pre = null; this._crashT = 9; this._crashSum = 0; this._crashPeak = 0;
     this._landV = 0; this._wobble = 0; this._launchWait = this._launchT = this._looseT = 0; this._noseSm = this._rollSm = 0; this._ahead = null; this.wheelie = 0; this._smashN = 0; this._boostOn = false; this._flameT = this._pushV = 0; this._pushRate = 1; this._flipReset();
     for (const w of this.wheels) { w.staticF = w.staticL = 0; w.spinV = 0; w.slip = w.skid = 0; }
     this._clearDamage(); this.repairCooldown = 0; this.repairing = 0; this._repairT = 0;
@@ -202,10 +202,13 @@ export class Vehicle {
    */
   _selfRight(dt, wd) {
     const U = this.up, F = this.forward, R = this.right, V = this.velocity, W = this.angularVelocity, G = this._gn;
-    const flat = wd >= 3 && G.y > 0.5 ? 1 : U.y, slow = V.lengthSq() < 9;
+    // how level the car is with what it stands on; only tyres on real ground can vouch for a slope
+    const road = wd >= 3 && G.y > 0.5, flat = road ? U.dot(G) : U.y, slow = V.lengthSq() < 20;
+    this._leaning = flat < 0.95 && slow && wd < 4 && !this.wheelie && !this._onPlat && this._touching();
     if (this._rightT > 0) {
       this._rightT -= dt;
-      if (U.y > 0.93 || (this._rightT < 0.9 && flat === 1)) { this._rightT = 0; W.multiplyScalar(0.3); this.body.setAngvel({ x: W.x, y: W.y, z: W.z }, true); return false; }
+      this._pass();
+      if (U.y > 0.985 || (road && flat > 0.97)) { this._rightT = 0; W.multiplyScalar(0.3); this.body.setAngvel({ x: W.x, y: W.y, z: W.z }, true); return false; }
       // turn about the axis that brings the roof up the short way; exactly upside down, roll
       let ax = -U.z, ay = 0, az = U.x, l = Math.hypot(ax, az);
       if (l < 0.25) { ax = F.x * this._rightDir; ay = F.y * this._rightDir; az = F.z * this._rightDir; l = Math.hypot(ax, ay, az); }
@@ -214,10 +217,15 @@ export class Vehicle {
       this._flip.dirty = true;                               // being helped up is not a stunt
       return true;
     }
-    this._tipT = flat < 0.55 && slow ? (this._tipT || 0) + dt : 0;
-    if (this._tipT < 0.55) return false;
-    this._tipT = 0; this._rightT = 1.5; this._rightDir = R.y > 0 ? 1 : -1;
-    const up = 3.4 + 0.5 * Math.max(0, this.dims.H - 1.4);
+    // leaning on anything at all (road, crate, wall, another car): short knocks take care of themselves, the rest is put right
+    this._tipT = this._leaning ? (this._tipT || 0) + dt : Math.max(0, (this._tipT || 0) - dt * 2);
+    if (this._tipT < (flat < 0.55 ? 0.4 : 0.55)) return false;
+    this._tipT = 0; this._rightT = 1.2; this._rightDir = R.y > 0 ? 1 : -1;
+    const L = this._leans ||= { p: new THREE.Vector3(1e9, 0, 0), n: 0, t: 0 }, now = this._simT;      // the same spot again and again: back to the road
+    if (this.position.distanceToSquared(L.p) > 16 || now - L.t > 9000) { L.p.copy(this.position); L.n = 0; }
+    L.t = now; if (++L.n > 3) { L.n = 0; this._rightT = 0; this._emit('marooned', {}); return false; }
+    const rise = 0.95 * Math.sqrt(Math.max(0, 1 - flat * flat)) * (flat < 0 ? 0.8 : 1) + 0.12, up = Math.min(3.4 + 0.5 * Math.max(0, this.dims.H - 1.4) + 0.4 * (L.n - 1), Math.sqrt(27 * rise) + 0.4 * (L.n - 1));
+    this._pass();
     V.y = Math.max(V.y, up); this.body.setLinvel({ x: V.x * 0.5, y: V.y, z: V.z * 0.5 }, true);
     return true;
   }
@@ -226,6 +234,16 @@ export class Vehicle {
    * Hanging there: at rest, but not standing on its wheels (perched on something, propped up on one side, nose in the air).
    * No car has any business staying like that, so after a second it hops to the nearest clear, flat ground, pressed keys or not.
    */
+  /** Tipped over and resting on something: not flying, so the stick steers. */
+  get leaning() { return !!this._leaning; }
+  /** Is the body resting against anything? */
+  _touching() {
+    const { physics } = this.ctx; let hit = false;
+    for (const c of this.colliders) { if (!hit) physics.contactPairsWith(c, (o) => { if (!hit) physics.contactPair(c, o, (m) => { if (m.numContacts() > 0) hit = true; }); }); }
+    return hit;
+  }
+  /** Other cars pass through while this one is being set level, and until they are apart. */
+  _pass() { const was = this._graceT > 0; this._graceT = Math.max(this._graceT, 0.2); if (!was) this._applyGroups(); }
   _unperch(dt, wd) {
     const V = this.velocity, W = this.angularVelocity, U = this.up, w = this.wheels;
     if (this._rightT > 0 || this._onPlat || V.lengthSq() > 1.7 || W.lengthSq() > 1.5) { this._perchT = Math.max(0, (this._perchT || 0) - dt * 2); return; }
@@ -505,7 +523,7 @@ export class Vehicle {
       if (wasAir > 0.25) this._emit('land', { speed: Math.max(0, -this._landV), airTime: wasAir });
       this._airT = 0;
     }
-    this.airTime = this._airT > 0.08 ? this._airT : 0;
+    this.airTime = this._airT > 0.08 && !this._leaning ? this._airT : 0;
     this.grounded = wd > 0;
     if (wd === 0) this._landV = V.y;
 
@@ -697,11 +715,11 @@ export class Vehicle {
 
     // ---- in the air
     if (wd === 0 && free && !dying) {
-      const dead = this._stuck > 0.35 ? 2.4 : 1;               // lying on the roof or side: enough torque to roll back over
+      const lie = !!this._leaning, dead = this._stuck > 0.35 ? 2.4 : 1;               // lying on the roof or side: enough torque to roll back over
       const axis = (inp, rate, max, acc, rest) => (inp ? clamp((inp * max - rate) * 9, -acc, acc) : clamp(-rate * rest, -acc * 0.6, acc * 0.6));
       // a tonne of car: it takes a moment to start turning and a moment to stop
-      let ax = axis(-pitch, wx, TUNE.airPitchRate, TUNE.airPitchAcc * dead, 2.3);
-      let az = axis(-roll, wz, TUNE.airRollRate, TUNE.airRollAcc * dead, 2.4);
+      let ax = axis(lie ? 0 : -pitch, wx, TUNE.airPitchRate, TUNE.airPitchAcc * dead, 2.3);
+      let az = axis(lie ? 0 : -roll, wz, TUNE.airRollRate, TUNE.airRollAcc * dead, 2.4);
       const ay = axis(-steer, wy, TUNE.airYawRate, TUNE.airYawAcc, 1.6);
       if (!pitch && !roll && this._airT > 0.12 && this._stuck === 0) {
         // nose follows the flight path a little when the car is already about level; never saves a bad landing
@@ -957,7 +975,7 @@ export class Vehicle {
     b.setLinvel({ x: 0, y: 0, z: 0 }, true); b.setAngvel({ x: 0, y: 0, z: 0 }, true);
     this._read(); this._pPrev.copy(this.position); this._qPrev.copy(this.quaternion);
     this.group.position.copy(this.position); this.group.quaternion.copy(this.quaternion);
-    this._pre = null; this._restT = 0; this._stuck = this._tipT = this._rightT = this._perchT = this._sideT = 0; this._tried = null; this._airT = 0; this.airTime = 0; this._chi = null; this.drifting = false; this._ahead = null; this._looseT = 0; if (this._stop) this._stop.on = false; this._flameT = this._pushV = 0; this._flipReset(); this.steerSm = 0; this._grip = 1;
+    this._pre = null; this._leaning = false; this._restT = 0; this._stuck = this._tipT = this._rightT = this._perchT = this._sideT = 0; this._tried = null; this._airT = 0; this.airTime = 0; this._chi = null; this.drifting = false; this._ahead = null; this._looseT = 0; if (this._stop) this._stop.on = false; this._flameT = this._pushV = 0; this._flipReset(); this.steerSm = 0; this._grip = 1;
     this._crashT = 0; this._crashSum = 0; this._lastV?.set(0, 0, 0);
   }
 
@@ -984,14 +1002,22 @@ export class Vehicle {
     this.boosting = false; this.scrape = null; this._graceT = 0.6; this._applyGroups();
     return true;
   }
-  _graceStep(dt) { // never switch collisions back on while inside another car (for at most 3 s more)
+  /** Collisions with cars come back only once the boxes are apart: switched on inside another car, the solver would throw both. */
+  _graceStep(dt) {
     this._graceT -= dt;
-    if (this._graceT > 0) return;
-    this._graceOver = (this._graceOver || 0) + dt;
+    if (this._graceT > 0 && !this._graceOver) return;
     const h = this.half, c = _v.fromArray(this.boxOffset).applyQuaternion(this.quaternion).add(this.position), q = this.quaternion;
-    const box = this._probe ||= new this.ctx.RAPIER.Cuboid(h[0] + 0.05, h[1], h[2] + 0.05);
-    if (this._graceOver < 3 && this.ctx.physics.intersectionWithShape({ x: c.x, y: c.y, z: c.z }, { x: q.x, y: q.y, z: q.z, w: q.w }, box, undefined, FIND_CAR, undefined, this.body)) { this._graceT = dt * 0.5; return; }
-    this._graceT = 0; this._graceOver = 0; this._applyGroups();
+    const box = this._probe ||= new this.ctx.RAPIER.Cuboid(h[0] + 0.05, h[1] + 0.05, h[2] + 0.05);
+    const hit = this.ctx.physics.intersectionWithShape({ x: c.x, y: c.y, z: c.z }, { x: q.x, y: q.y, z: q.z, w: q.w }, box, undefined, FIND_CAR, undefined, this.body);
+    if (!hit) { if (this._graceT <= 0) { this._graceT = 0; this._graceOver = 0; this._applyGroups(); } return; }
+    this._graceT = Math.max(this._graceT, dt * 0.5); this._graceOver = (this._graceOver || 0) + dt;
+    const o = hit.parent()?.translation();
+    if (!o || this.mode === 'remote' || this.frozen || this._wreckT >= 0 || this._graceOver < 0.25) return;
+    // slide out sideways, the short way, at a walking pace
+    const P = this.position, R = this.right, F = this.forward, dx = P.x - o.x, dz = P.z - o.z, side = dx * R.x + dz * R.z < 0 ? -1 : 1, along = clamp((dx * F.x + dz * F.z) / 4, -1, 1);
+    let x = R.x * side * (1 - Math.abs(along)) + F.x * along, z = R.z * side * (1 - Math.abs(along)) + F.z * along; const l = Math.hypot(x, z) || 1; x /= l; z /= l;
+    const V = this.velocity, want = Math.min(2.6, 1.2 + this._graceOver), have = V.x * x + V.z * z;
+    if (have < want) { this.body.setLinvel({ x: V.x + x * (want - have), y: V.y, z: V.z + z * (want - have) }, true); V.x += x * (want - have); V.z += z * (want - have); }
   }
 
   // ---------------------------------------------------------------- the end of a car
@@ -1192,7 +1218,7 @@ this._applyGroups();
   _snap(s) {
     this._place(s.p.x, s.p.y, s.p.z, s.q);
     this.body.setLinvel({ x: s.v.x, y: s.v.y, z: s.v.z }, true);
-    this._soft = 0; this._stuckT = 0;
+    this._soft = 0; this._stuckT = 0; if (this._wreckT < 0) this._pass();   // it may have landed on top of someone
   }
 
   _sample(out) { // state at the playhead, Hermite between packets, extrapolated for at most NET_EXTRAP
