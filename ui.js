@@ -1,7 +1,7 @@
 // Menus and HUD. All DOM is built here inside `root`; text from other players only ever goes through textContent.
-import { DEFAULT_SETTINGS, DRIVERS, clamp } from './config.js?v=myarc0hm';
-import { FACES } from './driver-icons.js?v=myarc0hm'; // head and shoulders, one per driver
-import * as DECALS from './decals.js?v=myarc0hm';
+import { DEFAULT_SETTINGS, DRIVERS, clamp } from './config.js?v=myau2pjg';
+import { FACES } from './driver-icons.js?v=myau2pjg'; // head and shoulders, one per driver
+import * as DECALS from './decals.js?v=myau2pjg';
 
 
 // ---- small DOM helpers ----

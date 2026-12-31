@@ -1,9 +1,9 @@
 // The First Coast freight: one short train up Front Street every 84 s, crossing lights, bells and arms. All of it a pure function of the shared clock.
 import * as THREE from 'three';
-import { GROUPS, clamp } from './config.js?v=myarc0hm';
-import { L } from './city-tex.js?v=myarc0hm';
-import { Builder, freeBuf } from './city-gfx.js?v=myarc0hm';
-import { RAIL, TRAIN as T } from './fern-map.js?v=myarc0hm';
+import { GROUPS, clamp } from './config.js?v=myau2pjg';
+import { L } from './city-tex.js?v=myau2pjg';
+import { Builder, freeBuf } from './city-gfx.js?v=myau2pjg';
+import { RAIL, TRAIN as T } from './fern-map.js?v=myau2pjg';
 
 const V = new THREE.Vector3(), Q = new THREE.Quaternion(), QA = new THREE.Quaternion(), M4 = new THREE.Matrix4(), ONE = new THREE.Vector3(1, 1, 1), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1), C0 = new THREE.Color(0x3a1512), C1 = new THREE.Color(6, .75, .3);
 const mod = (a, n) => ((a % n) + n) % n;

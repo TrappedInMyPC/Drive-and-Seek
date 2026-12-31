@@ -1,8 +1,8 @@
 // Loose and breakable street furniture: rapier bodies, asleep until something hits them, drawn instanced.
 import * as THREE from 'three';
-import { GROUPS } from './config.js?v=myarc0hm';
-import { Builder, freeBuf } from './city-gfx.js?v=myarc0hm';
-import { CLEAR } from './city-fun.js?v=myarc0hm';
+import { GROUPS } from './config.js?v=myau2pjg';
+import { Builder, freeBuf } from './city-gfx.js?v=myau2pjg';
+import { CLEAR } from './city-fun.js?v=myau2pjg';
 
 const V = new THREE.Vector3(), V2 = new THREE.Vector3(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), M = new THREE.Matrix4(), ONE = new THREE.Vector3(1, 1, 1);
 

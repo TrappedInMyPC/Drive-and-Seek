@@ -5,28 +5,28 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { H, GRAVITY, GROUPS, DRIVERS, clamp } from './config.js?v=myarc0hm';
-import { buildCity } from './city.js?v=myarc0hm';
-import { buildTrack } from './track.js?v=myarc0hm';
-import { Vehicle, STYLES } from './vehicle.js?v=myarc0hm';
-import { teach } from './p2p-room.js?v=myarc0hm';
-import { Net, defaultsFor } from './net.js?v=myarc0hm';
-import { Match } from './match.js?v=myarc0hm';
-import { UI } from './ui.js?v=myarc0hm';
-import { Input } from './input.js?v=myarc0hm';
-import { Audio2 } from './audio.js?v=myarc0hm';
-import { BotDriver } from './bots.js?v=myarc0hm';
-import { FX, ChaseCam } from './fx.js?v=myarc0hm';
-import { Pedestrians } from './peds.js?v=myarc0hm';
-import { LensSplat } from './lens.js?v=myarc0hm';
-import * as decalBook from './decals.js?v=myarc0hm';
-import { setCleanDrivers } from './vehicle-drivers.js?v=myarc0hm';
+import { H, GRAVITY, GROUPS, DRIVERS, clamp } from './config.js?v=myau2pjg';
+import { buildCity } from './city.js?v=myau2pjg';
+import { buildTrack } from './track.js?v=myau2pjg';
+import { Vehicle, STYLES } from './vehicle.js?v=myau2pjg';
+import { teach } from './p2p-room.js?v=myau2pjg';
+import { Net, defaultsFor } from './net.js?v=myau2pjg';
+import { Match } from './match.js?v=myau2pjg';
+import { UI } from './ui.js?v=myau2pjg';
+import { Input } from './input.js?v=myau2pjg';
+import { Audio2 } from './audio.js?v=myau2pjg';
+import { BotDriver } from './bots.js?v=myau2pjg';
+import { FX, ChaseCam } from './fx.js?v=myau2pjg';
+import { Pedestrians } from './peds.js?v=myau2pjg';
+import { LensSplat } from './lens.js?v=myau2pjg';
+import * as decalBook from './decals.js?v=myau2pjg';
+import { setCleanDrivers } from './vehicle-drivers.js?v=myau2pjg';
 
 const CITY_SEED = 7;
 const MAPS = {
   city: { name: 'City', build: buildCity, blurb: 'Alleys, tunnels, traffic and walls you can smash through. Hide, then outrun them.' },
-  fernandina: { name: 'Fernandina Beach', build: async (...a) => (await import('./fern.js?v=myarc0hm')).buildFernandina(...a), blurb: 'Downtown on Amelia Island: Centre Street, the harbour and the old depot. City rules.' },
-  highway: { name: 'Ten Lane Highway', build: async (...a) => (await import('./hwy.js?v=myarc0hm')).buildHighway(...a), blurb: 'Ten lanes of traffic and no end to the road. Hiders get ten seconds. Weave, blend in, take an exit, do not get caught.' },
+  fernandina: { name: 'Fernandina Beach', build: async (...a) => (await import('./fern.js?v=myau2pjg')).buildFernandina(...a), blurb: 'Downtown on Amelia Island: Centre Street, the harbour and the old depot. City rules.' },
+  highway: { name: 'Ten Lane Highway', build: async (...a) => (await import('./hwy.js?v=myau2pjg')).buildHighway(...a), blurb: 'Ten lanes of traffic and no end to the road. Hiders get ten seconds. Weave, blend in, take an exit, do not get caught.' },
   speedway: { name: 'Speedway', build: buildTrack, blurb: 'No hiding, just outrun them. One touch or too much damage and you explode. No repairs.' },
 };
 const CAMERA_NAMES = { chase: 'Close behind', far: 'Far behind', cockpit: 'Driver’s seat', hood: 'Bonnet', bumper: 'Bumper' };
@@ -106,7 +106,11 @@ function makeComposer() {
   const target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
   const c = new EffectComposer(ctx.renderer, target);
   c.addPass(new RenderPass(ctx.scene, ctx.camera));
-  c.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.22, 0.5, 1.0));
+  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.22, 0.5, 1.0), high = bloom.materialHighPassFilter;
+  // One invalid pixel would be blurred into a big black square: the glow only takes real, sane numbers.
+  high.fragmentShader = high.fragmentShader.replace(/vec4 texel = texture2D\( ?tDiffuse, vUv ?\);/, (m) => m + '\n texel = vec4( mix( vec3( 0.0 ), min( texel.rgb, vec3( 200.0 ) ), lessThan( abs( texel.rgb ), vec3( 60000.0 ) ) ), 1.0 );');
+  if (!high.fragmentShader.includes('lessThan')) console.warn('bloom guard missing');
+  c.addPass(bloom);
   c.addPass(new OutputPass());
   return c;
 }

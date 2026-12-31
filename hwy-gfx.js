@@ -1,10 +1,10 @@
 // Ten Lane Highway: chunked builder, road surface with its paint, signs, dusk sky, lamps and the traffic across the median.
 import * as THREE from 'three';
-import { rng } from './config.js?v=myarc0hm';
-import { L } from './city-tex.js?v=myarc0hm';
-import { Builder, freeBuf } from './city-gfx.js?v=myarc0hm';
-import { warmFog } from './track-gfx.js?v=myarc0hm';
-import * as M from './hwy-map.js?v=myarc0hm';
+import { rng } from './config.js?v=myau2pjg';
+import { L } from './city-tex.js?v=myau2pjg';
+import { Builder, freeBuf } from './city-gfx.js?v=myau2pjg';
+import { warmFog } from './track-gfx.js?v=myau2pjg';
+import * as M from './hwy-map.js?v=myau2pjg';
 
 export const CHUNK = 220, CHUNKS = M.LEN / CHUNK;
 const lifted = new Map(), lift = (t = 0xffffff) => { let v = lifted.get(t); if (v === undefined) { const c = [[t >> 16 & 255, 1.2, 14], [t >> 8 & 255, 1.18, 12], [t & 255, 1.12, 8]].map(([q, k, a]) => Math.min(255, q * k + a | 0)); lifted.set(t, v = c[0] << 16 | c[1] << 8 | c[2]); } return v; };
@@ -28,7 +28,7 @@ export function roadMaterial(m) {
       float hw = max(.085, fw.x * .5), ln = (1. - smoothstep(hw, hw + fw.x, dx)) * min(1., .085 / hw * 1.35) * in1 * dash; float ed = abs(a - ${M.HALF_ROAD}), el = (1. - smoothstep(hw, hw + fw.x, ed)) * min(1., .11 / hw * 1.35);
       float rb = step(20.3, a) * step(a, 20.75) * step(.45, fract(q.y / .6)) * (1. - far); diffuseColor.rgb *= 1. - .35 * rb;
       float worn = .72 + .5 * texture2D(uN, q * vec2(.31, .11)).g; vec3 pc = vec3(.72, .71, .66); vec3 ec = q.x < 0. ? vec3(.78, .50, .12) : pc; float pm = clamp(ln, 0., 1.) * min(worn, 1.); diffuseColor.rgb = mix(diffuseColor.rgb, pc, pm); diffuseColor.rgb = mix(diffuseColor.rgb, ec, el * min(worn, 1.)); totalEmissiveRadiance += (pc * pm + ec * el) * .055;
-      float ey = (fract(q.y / 12.) - .62) * 12.; vec2 er = vec2(max(.04, fw.x * .6), max(.045, fw.y * .6)); float eye = (1. - smoothstep(er.x * .7, er.x, dx)) * in1 * (1. - smoothstep(er.y * .7, er.y, abs(ey))); float dist = length(vWP - cameraPosition); totalEmissiveRadiance += vec3(1., .86, .62) * eye * min(1., .045 / er.x) * min(1., .16 / er.y) * 2.6 * smoothstep(420., 60., dist);
+      float ey = (fract(q.y / 12.) - .62) * 12.; vec2 er = vec2(max(.04, fw.x * .6), max(.045, fw.y * .6)); float eye = (1. - smoothstep(er.x * .7, er.x, dx)) * in1 * (1. - smoothstep(er.y * .7, er.y, abs(ey))); float dist = length(vWP - cameraPosition); totalEmissiveRadiance += vec3(1., .86, .62) * eye * min(1., .045 / er.x) * min(1., .16 / er.y) * 2.6 * (1. - smoothstep(60., 420., dist));
     }
     #include <lights_physical_fragment>`); };
   m.customProgramCacheKey = () => 'hwyroad' + key; return m;
@@ -74,8 +74,8 @@ export function makeSky(sun) {
       vec3 top = vec3(.022, .050, .145), mid = vec3(.105, .155, .32), low = mix(vec3(.36, .27, .37), vec3(1.05, .52, .30), az * az), hor = mix(vec3(.30, .26, .38), vec3(1.75, .74, .24), pow(az, 2.6)); vec3 c = mix(mid, top, smoothstep(.16, .85, y)); c = mix(low, c, smoothstep(.03, .36, y)); c = mix(hor, c, smoothstep(-.01, .16, y)); c += vec3(.16, .08, .10) * an * smoothstep(.02, .10, y) * smoothstep(.30, .12, y);
       c += vec3(1.4, .50, .14) * pow(s, 7.) * .55 + vec3(1.8, .8, .3) * pow(s, 70.) * .8; float a = atan(r.z, r.x) / 6.2831853 + .5;
       if (y > 0.) { vec2 q = vec2(a * 10., y * 13.); float k = fb(q + vec2(0., 5.), 10.) + .30 * fb(vec2(a * 5., y * 34. + 2.), 5.); float cl = smoothstep(.60, .84, k) * smoothstep(.02, .09, y) * smoothstep(.75, .25, y), e = fb(q + vec2(0., 5.32), 10.) + .30 * fb(vec2(a * 5., y * 34. + 2.3), 5.); float under = clamp((k - e) * 3.4 + .45, 0., 1.);
-        c = mix(c, mix(vec3(.11, .11, .19), mix(vec3(.62, .30, .33), vec3(2.3, .82, .28), az), under * (.35 + .65 * az)), cl * .9); vec2 g = vec2(a * 900., y * 420.); float st = step(.9965, h(floor(g))) * smoothstep(.35, .7, y) * (1. - cl); vec2 f = fract(g) - .5; c += st * vec3(.8, .85, 1.) * smoothstep(.3, .0, length(f)) * 1.2; }
-      float r1 = .018 + .075 * fb(vec2(a * 14., 3.), 14.) , r2 = -.004 + .060 * fb(vec2(a * 31., 8.), 31.); vec3 haze = mix(vec3(.20, .18, .27), vec3(1.0, .46, .20), az * az); c = mix(c, haze * .62, smoothstep(.0035, -.0005, y - r1) * .9); c = mix(c, haze * .36, smoothstep(.003, -.0005, y - r2)); c = mix(c, vec3(.050, .048, .060) + vec3(.10, .045, .02) * az, smoothstep(.0, -.06, y)); if (disc > .5) c = mix(c, mix(vec3(.175, .165, .235), vec3(.72, .36, .19), pow(az, 4.)), smoothstep(.010, -.02, y));
+        c = mix(c, mix(vec3(.11, .11, .19), mix(vec3(.62, .30, .33), vec3(2.3, .82, .28), az), under * (.35 + .65 * az)), cl * .9); vec2 g = vec2(a * 900., y * 420.); float st = step(.9965, h(floor(g))) * smoothstep(.35, .7, y) * (1. - cl); vec2 f = fract(g) - .5; c += st * vec3(.8, .85, 1.) * (1. - smoothstep(.0, .3, length(f))) * 1.2; }
+      float r1 = .018 + .075 * fb(vec2(a * 14., 3.), 14.) , r2 = -.004 + .060 * fb(vec2(a * 31., 8.), 31.); vec3 haze = mix(vec3(.20, .18, .27), vec3(1.0, .46, .20), az * az); c = mix(c, haze * .62, (1. - smoothstep(-.0005, .0035, y - r1)) * .9); c = mix(c, haze * .36, (1. - smoothstep(-.0005, .003, y - r2))); c = mix(c, vec3(.050, .048, .060) + vec3(.10, .045, .02) * az, (1. - smoothstep(-.06, .0, y))); if (disc > .5) c = mix(c, mix(vec3(.175, .165, .235), vec3(.72, .36, .19), pow(az, 4.)), (1. - smoothstep(-.02, .010, y)));
       c += disc * (vec3(46., 19., 6.) * smoothstep(.99966, .9999, s) + vec3(2.4, 1., .35) * pow(s, 700.)); gl_FragColor = vec4(c, 1.); }` });
   return new THREE.Mesh(new THREE.SphereGeometry(10, 48, 32), mat);
 }
@@ -83,7 +83,7 @@ export function makeSky(sun) {
 // soft light round every lamp: p = [x,y,z, size, r,g,b]
 export function makeGlow(list, low) {
   const n = list.length, p = new Float32Array(n * 3), a = new Float32Array(n * 4); list.forEach((q, i) => { p.set(q.slice(0, 3), i * 3); a.set(q.slice(3, 7), i * 4); }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('a', new THREE.BufferAttribute(a, 4)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
-  const m = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { h: { value: 700 } }, vertexShader: 'attribute vec4 a; uniform float h; varying vec3 c; void main(){ vec4 q = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * q; float d = -q.z; float s = h * a.x / max(d, .1); gl_PointSize = clamp(s, 2.2, 160.); c = a.yzw * exp(-d * d * 1.6e-6) * min(1., s / 2.2) * smoothstep(1., 5., d); }', fragmentShader: `varying vec3 c; void main(){ float r = length(gl_PointCoord - .5) * 2.; if (r > 1.) discard; float k = pow(1. - r, 2.6) * .55 + smoothstep(.22, .05, r); gl_FragColor = vec4(c * k, 1.); }` })); m.renderOrder = 5; m.frustumCulled = false; m.onBeforeRender = (r, s, cam) => { m.material.uniforms.h.value = r.getDrawingBufferSize(V2).y / (2 * Math.tan(cam.fov * Math.PI / 360)); }; void low; return m;
+  const m = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { h: { value: 700 } }, vertexShader: 'attribute vec4 a; uniform float h; varying vec3 c; void main(){ vec4 q = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * q; float d = -q.z; float s = h * a.x / max(d, .1); gl_PointSize = clamp(s, 2.2, 160.); c = a.yzw * exp(-d * d * 1.6e-6) * min(1., s / 2.2) * smoothstep(1., 5., d); }', fragmentShader: `varying vec3 c; void main(){ float r = length(gl_PointCoord - .5) * 2.; if (r > 1.) discard; float k = pow(max(0., 1. - r), 2.6) * .55 + (1. - smoothstep(.05, .22, r)); gl_FragColor = vec4(c * k, 1.); }` })); m.renderOrder = 5; m.frustumCulled = false; m.onBeforeRender = (r, s, cam) => { m.material.uniforms.h.value = r.getDrawingBufferSize(V2).y / (2 * Math.tan(cam.fov * Math.PI / 360)); }; void low; return m;
 }
 const V2 = new THREE.Vector2();
 

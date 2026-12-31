@@ -11,8 +11,8 @@
 //
 // On the speedway every round is played as mode 'blowout': no hiding time, and a blue car that is
 // touched by a red one or wrecked blows up and comes back red in the garage.
-import { cleanSettings, botIndex, MAX_BOTS } from './net.js?v=myarc0hm';
-import { DEFAULT_SETTINGS, CAR_COUNT, DRIVERS } from './config.js?v=myarc0hm';
+import { cleanSettings, botIndex, MAX_BOTS } from './net.js?v=myau2pjg';
+import { DEFAULT_SETTINGS, CAR_COUNT, DRIVERS } from './config.js?v=myau2pjg';
 
 export const PHASES = ['lobby', 'hide', 'seek', 'over'];
 export const TAG_RANGE = 9;

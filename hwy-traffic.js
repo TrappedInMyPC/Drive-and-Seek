@@ -4,10 +4,10 @@
 //   shapes   every model at every distance lives in one data texture, so all the traffic takes a handful of draw calls
 //   Traffic  bodies, dodging, crashes, near misses, drawing
 import * as THREE from 'three';
-import { rng, clamp, TEAM_COLOR } from './config.js?v=myarc0hm';
-import { STYLES, COM_H } from './vehicle-styles.js?v=myarc0hm';
-import { Builder, M, shapeOf, buildBody } from './vehicle-body.js?v=myarc0hm';
-import { buildWheel } from './vehicle-wheels.js?v=myarc0hm';
+import { rng, clamp, TEAM_COLOR } from './config.js?v=myau2pjg';
+import { STYLES, COM_H } from './vehicle-styles.js?v=myau2pjg';
+import { Builder, M, shapeOf, buildBody } from './vehicle-body.js?v=myau2pjg';
+import { buildWheel } from './vehicle-wheels.js?v=myau2pjg';
 
 const ss = (t) => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); }, dss = (t) => (t <= 0 || t >= 1 ? 0 : 6 * t * (1 - t));
 const hash = (a, b, c = 0) => { let h = Math.imul(a + 1013, 374761393) ^ Math.imul(b + 77, 668265263) ^ Math.imul(c + 5, 1274126177); h = Math.imul(h ^ (h >>> 13), 1103515245); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -499,14 +499,14 @@ export class Traffic {
     { // lamps, seen from far off
       const cap = this.lampCap = low ? 420 : 760, geo = new THREE.BufferGeometry(); this.lp = new THREE.BufferAttribute(new Float32Array(cap * 3), 3).setUsage(THREE.DynamicDrawUsage); this.lc = new THREE.BufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage); geo.setAttribute('position', this.lp); geo.setAttribute('aC', this.lc); geo.boundingSphere = new THREE.Sphere(V3(), 1e6);
       this.glowMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uPx: { value: 900 }, uFog: { value: .0016 } }, vertexShader: `attribute vec4 aC; uniform float uPx, uFog; varying vec3 vC; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.); float d = length(mv.xyz); mv.xyz *= max(.3, 1. - .6 / d); gl_Position = projectionMatrix * mv; float f = uFog * d * .62; vC = aC.rgb * exp(-f * f); float s = uPx * aC.w / d; gl_PointSize = clamp(s, 2.2, 190.); vC *= clamp(s / 2.2, .25, 1.); }`,
-        fragmentShader: `varying vec3 vC; void main() { vec2 p = gl_PointCoord * 2. - 1.; float d = length(p); if (d > 1.) discard; float g = pow(1. - d, 3.) * .7 + pow(max(0., 1. - d * 2.6), 2.); gl_FragColor = vec4(vC * g, 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}` });
+        fragmentShader: `varying vec3 vC; void main() { vec2 p = gl_PointCoord * 2. - 1.; float d = length(p); if (d > 1.) discard; float g = pow(max(0., 1. - d), 3.) * .7 + pow(max(0., 1. - d * 2.6), 2.); gl_FragColor = vec4(vC * g, 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}` });
       const p = this.glow = new THREE.Points(geo, this.glowMat); p.frustumCulled = false; p.matrixAutoUpdate = false; p.renderOrder = 6; g.add(p); const sz = new THREE.Vector2(); p.onBeforeRender = (r) => { this.glowMat.uniforms.uPx.value = r.getDrawingBufferSize(sz).y; };
     }
     { // on the road: contact shade under a vehicle and the pool of its headlamps, one draw for both
       const cap = this.poolCap = low ? 60 : 130, geo = new THREE.InstancedBufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1]), 3)); geo.setIndex([0, 2, 1, 0, 3, 2]); geo.boundingSphere = new THREE.Sphere(V3(), 1e6); this.pl = new Float32Array(cap * 12); this.pb = new THREE.InstancedInterleavedBuffer(this.pl, 12, 1).setUsage(THREE.DynamicDrawUsage); ['iC', 'iU', 'iV'].forEach((n, i) => geo.setAttribute(n, new THREE.InterleavedBufferAttribute(this.pb, 4, i * 4)));
       this.poolMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, uniforms: { uFog: { value: .0016 } },
         vertexShader: `attribute vec4 iC, iU, iV; uniform float uFog; varying vec2 vU; varying vec2 vK; void main() { vU = position.xz; vec4 mv = viewMatrix * vec4(iC.xyz + iU.xyz * position.x + iV.xyz * position.z, 1.); gl_Position = projectionMatrix * mv; float f = uFog * length(mv.xyz); vK = vec2(iC.w, iU.w * exp(-f * f)); }`,
-        fragmentShader: `varying vec2 vU; varying vec2 vK; void main() { if (vK.x < .5) { vec2 q = max(abs(vU) - vec2(.62, .82), 0.) / vec2(.38, .18); float a = smoothstep(1., 0., length(q)); gl_FragColor = vec4(0., 0., 0., a * a * .7 * vK.y); } else { float y = (1. - vU.y) * .5; float w = .30 + y * .55, x = abs(vU.x) / w; float a = exp(-x * x * 3.2) * smoothstep(1., .75, abs(vU.x)) * smoothstep(0., .22, y) * pow(1. - y, 2.2); vec3 c = vec3(1., .80, .52) * a * .085 * vK.y; gl_FragColor = vec4(c, 0.);\n#include <colorspace_fragment>\ngl_FragColor.rgb *= smoothstep(0., .06, a); gl_FragColor.a = 0.; } }` });
+        fragmentShader: `varying vec2 vU; varying vec2 vK; void main() { if (vK.x < .5) { vec2 q = max(abs(vU) - vec2(.62, .82), 0.) / vec2(.38, .18); float a = (1. - smoothstep(0., 1., length(q))); gl_FragColor = vec4(0., 0., 0., a * a * .7 * vK.y); } else { float y = clamp((1. - vU.y) * .5, 0., 1.);   // edges can be sampled just outside the quad, and pow() of a negative is not a number\n float w = .30 + y * .55, x = abs(vU.x) / w; float a = exp(-x * x * 3.2) * (1. - smoothstep(.75, 1., abs(vU.x))) * smoothstep(0., .22, y) * pow(1. - y, 2.2); vec3 c = vec3(1., .80, .52) * a * .085 * vK.y; gl_FragColor = vec4(c, 0.);\n#include <colorspace_fragment>\ngl_FragColor.rgb *= smoothstep(0., .06, a); gl_FragColor.a = 0.; } }` });
       const m = this.pools = new THREE.Mesh(geo, this.poolMat); m.frustumCulled = false; m.matrixAutoUpdate = false; m.renderOrder = 1; g.add(m);
     }
   }

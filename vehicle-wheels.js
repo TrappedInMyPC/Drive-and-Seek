@@ -1,6 +1,6 @@
 // Wheels: axle along X, outer face at +X. Built once per style and drawn as four instances.
-import { STYLES } from './vehicle-styles.js?v=myarc0hm';
-import { Builder, M } from './vehicle-body.js?v=myarc0hm';
+import { STYLES } from './vehicle-styles.js?v=myau2pjg';
+import { Builder, M } from './vehicle-body.js?v=myau2pjg';
 
 const RIMS = [
   { n: 10, w0: 0.026, w1: 0.020, dish: 0.03, mat: 'rim', pair: 0 },       // Coupe: fine ten spoke

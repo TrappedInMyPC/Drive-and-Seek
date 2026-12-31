@@ -1,8 +1,8 @@
 // The map. Metres; +x east, +z south. Every solid visual here comes with its collider.
-import { L } from './city-tex.js?v=myarc0hm';
-import { kit, decompose, LampEnv, CONT } from './city-kit.js?v=myarc0hm';
-import { extend } from './city-east.js?v=myarc0hm';
-import { buildFun, FUN_CUTS } from './city-fun.js?v=myarc0hm';
+import { L } from './city-tex.js?v=myau2pjg';
+import { kit, decompose, LampEnv, CONT } from './city-kit.js?v=myau2pjg';
+import { extend } from './city-east.js?v=myau2pjg';
+import { buildFun, FUN_CUTS } from './city-fun.js?v=myau2pjg';
 
 export const HALF = 268; // the built area is [-192,268] x [-192,240]; river to the west, harbour to the south
 export const WATER_Y = -4.5, RIVER_Y = -2.4;
