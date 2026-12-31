@@ -1,7 +1,7 @@
 // Menus and HUD. All DOM is built here inside `root`; text from other players only ever goes through textContent.
-import { DEFAULT_SETTINGS, DRIVERS, clamp } from './config.js?v=myau2pjg';
-import { FACES } from './driver-icons.js?v=myau2pjg'; // head and shoulders, one per driver
-import * as DECALS from './decals.js?v=myau2pjg';
+import { DEFAULT_SETTINGS, DRIVERS, clamp } from './config.js?v=myau8ht3';
+import { FACES } from './driver-icons.js?v=myau8ht3'; // head and shoulders, one per driver
+import * as DECALS from './decals.js?v=myau8ht3';
 
 
 // ---- small DOM helpers ----
@@ -668,6 +668,7 @@ export class UI extends EventTarget {
       h('p.hint', { textContent: 'If driving feels choppy, choose Fast.' }),
       row('Touch steering', 'touchSteer', [['stick', 'Thumb stick'], ['buttons', 'Left and right']]),
       row('Camera', 'camera', [['chase', 'Close'], ['far', 'Far'], ['cockpit', 'Driver'], ['hood', 'Bonnet'], ['bumper', 'Bumper']]),
+      this._slider('Camera movement', 'cam-move', p.camMove ?? 0.5, 0, 1, 0.1, put('camMove')),
       this._slider('Camera shake', 'cam-shake', p.camShake ?? 1, 0, 1.5, 0.1, put('camShake')),
       row('Pedestrian hits', 'gore', [['red', 'Red splash'], ['off', 'Off']]),
       this._switch('Rude humour', p.rude !== false, put('rude')), h('p.hint', { textContent: 'Off hides rude stickers on every car, yours and other people’s.' }),

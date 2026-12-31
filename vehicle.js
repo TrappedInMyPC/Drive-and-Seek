@@ -1,11 +1,11 @@
 // Vehicle: a custom ray-cast car on a rapier dynamic body, its damage state, networking and visuals.
 // Physics runs without a renderer: when ctx.scene is missing (or ctx.headless is set) no meshes are built.
 import * as THREE from 'three';
-import { GRAVITY, TEAM_COLOR, GROUPS, DRIVERS, clamp, lerp, damp } from './config.js?v=myau2pjg';
-import { STYLES, PANELS, COM_H, MASS, panelCentres } from './vehicle-styles.js?v=myau2pjg';
-import { buildCarMesh } from './vehicle-mesh.js?v=myau2pjg';
-import { shapeOf } from './vehicle-body.js?v=myau2pjg';
-import { packDecals, unpackDecals } from './decals.js?v=myau2pjg';
+import { GRAVITY, TEAM_COLOR, GROUPS, DRIVERS, clamp, lerp, damp } from './config.js?v=myau8ht3';
+import { STYLES, PANELS, COM_H, MASS, panelCentres } from './vehicle-styles.js?v=myau8ht3';
+import { buildCarMesh } from './vehicle-mesh.js?v=myau8ht3';
+import { shapeOf } from './vehicle-body.js?v=myau8ht3';
+import { packDecals, unpackDecals } from './decals.js?v=myau8ht3';
 
 export { STYLES, buildCarMesh, PANELS, COM_H };
 

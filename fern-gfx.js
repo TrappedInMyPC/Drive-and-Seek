@@ -1,6 +1,6 @@
 // Lettering for the Fernandina Beach map. Street, church and civic names are real; every shop, boat and brand is invented.
 import * as THREE from 'three';
-import { rng } from './config.js?v=myau2pjg';
+import { rng } from './config.js?v=myau8ht3';
 
 const SERIF = "Georgia,'Times New Roman',serif", SANS = "'Barlow Condensed','Arial Narrow',Arial,sans-serif", G = '#20382f', C = '#ece3cd', Y = '#e2b14a';
 const T = [ // key, text, width, height, background, ink, style: s serif, b bold sans, i italic; a second line after |

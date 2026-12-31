@@ -5,28 +5,28 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { H, GRAVITY, GROUPS, DRIVERS, clamp } from './config.js?v=myau2pjg';
-import { buildCity } from './city.js?v=myau2pjg';
-import { buildTrack } from './track.js?v=myau2pjg';
-import { Vehicle, STYLES } from './vehicle.js?v=myau2pjg';
-import { teach } from './p2p-room.js?v=myau2pjg';
-import { Net, defaultsFor } from './net.js?v=myau2pjg';
-import { Match } from './match.js?v=myau2pjg';
-import { UI } from './ui.js?v=myau2pjg';
-import { Input } from './input.js?v=myau2pjg';
-import { Audio2 } from './audio.js?v=myau2pjg';
-import { BotDriver } from './bots.js?v=myau2pjg';
-import { FX, ChaseCam } from './fx.js?v=myau2pjg';
-import { Pedestrians } from './peds.js?v=myau2pjg';
-import { LensSplat } from './lens.js?v=myau2pjg';
-import * as decalBook from './decals.js?v=myau2pjg';
-import { setCleanDrivers } from './vehicle-drivers.js?v=myau2pjg';
+import { H, GRAVITY, GROUPS, DRIVERS, clamp } from './config.js?v=myau8ht3';
+import { buildCity } from './city.js?v=myau8ht3';
+import { buildTrack } from './track.js?v=myau8ht3';
+import { Vehicle, STYLES } from './vehicle.js?v=myau8ht3';
+import { teach } from './p2p-room.js?v=myau8ht3';
+import { Net, defaultsFor } from './net.js?v=myau8ht3';
+import { Match } from './match.js?v=myau8ht3';
+import { UI } from './ui.js?v=myau8ht3';
+import { Input } from './input.js?v=myau8ht3';
+import { Audio2 } from './audio.js?v=myau8ht3';
+import { BotDriver } from './bots.js?v=myau8ht3';
+import { FX, ChaseCam } from './fx.js?v=myau8ht3';
+import { Pedestrians } from './peds.js?v=myau8ht3';
+import { LensSplat } from './lens.js?v=myau8ht3';
+import * as decalBook from './decals.js?v=myau8ht3';
+import { setCleanDrivers } from './vehicle-drivers.js?v=myau8ht3';
 
 const CITY_SEED = 7;
 const MAPS = {
   city: { name: 'City', build: buildCity, blurb: 'Alleys, tunnels, traffic and walls you can smash through. Hide, then outrun them.' },
-  fernandina: { name: 'Fernandina Beach', build: async (...a) => (await import('./fern.js?v=myau2pjg')).buildFernandina(...a), blurb: 'Downtown on Amelia Island: Centre Street, the harbour and the old depot. City rules.' },
-  highway: { name: 'Ten Lane Highway', build: async (...a) => (await import('./hwy.js?v=myau2pjg')).buildHighway(...a), blurb: 'Ten lanes of traffic and no end to the road. Hiders get ten seconds. Weave, blend in, take an exit, do not get caught.' },
+  fernandina: { name: 'Fernandina Beach', build: async (...a) => (await import('./fern.js?v=myau8ht3')).buildFernandina(...a), blurb: 'Downtown on Amelia Island: Centre Street, the harbour and the old depot. City rules.' },
+  highway: { name: 'Ten Lane Highway', build: async (...a) => (await import('./hwy.js?v=myau8ht3')).buildHighway(...a), blurb: 'Ten lanes of traffic and no end to the road. Hiders get ten seconds. Weave, blend in, take an exit, do not get caught.' },
   speedway: { name: 'Speedway', build: buildTrack, blurb: 'No hiding, just outrun them. One touch or too much damage and you explode. No repairs.' },
 };
 const CAMERA_NAMES = { chase: 'Close behind', far: 'Far behind', cockpit: 'Driver’s seat', hood: 'Bonnet', bumper: 'Bumper' };
@@ -36,7 +36,7 @@ const isTouch = matchMedia('(pointer: coarse)').matches;
 
 // ---------- saved preferences ----------
 const prefs = {
-  quality: isTouch ? 'low' : 'high', volume: 0.8, invertPitch: false, touchSteer: 'stick', camera: 'chase', style: 0, driver: 0, decals: '', gore: 'red', lookSpeed: 1, invertLook: false, camShake: 1, rude: true,
+  quality: isTouch ? 'low' : 'high', volume: 0.8, invertPitch: false, touchSteer: 'stick', camera: 'chase', style: 0, driver: 0, decals: '', gore: 'red', lookSpeed: 1, invertLook: false, camShake: 1, camMove: 0.5, rude: true,
 };
 try { Object.assign(prefs, JSON.parse(localStorage.getItem('hs-prefs') || '{}')); } catch { /* storage off */ }
 const savePrefs = () => { try { localStorage.setItem('hs-prefs', JSON.stringify(prefs)); } catch { /* storage off */ } };
@@ -424,7 +424,7 @@ onUI('spectate', ({ dir }) => cycleSpectate(dir || 1));
 onUI('settings', (s) => {
   const oldQ = prefs.quality;
   if (s.matchSettings) match.setSettings?.(s.matchSettings);
-  for (const k of ['quality', 'volume', 'invertPitch', 'touchSteer', 'camera', 'gore', 'lookSpeed', 'invertLook', 'camShake', 'rude']) if (s[k] !== undefined) prefs[k] = s[k];
+  for (const k of ['quality', 'volume', 'invertPitch', 'touchSteer', 'camera', 'gore', 'lookSpeed', 'invertLook', 'camShake', 'camMove', 'rude']) if (s[k] !== undefined) prefs[k] = s[k];
   savePrefs(); applyPrefs();
   if (prefs.quality !== oldQ) ui.toast('Graphics change applies next time you open the game', 'info');
 });
@@ -450,7 +450,7 @@ function applyPrefs() {
     decalBook.setClean?.(clean); setCleanDrivers(clean);
     ui.setDrivers?.(DRIVERS.map((d) => (clean && d.clean) || d), prefs.driver);
   }
-  if (cam) { cam.shakeAmount = prefs.camShake; if (cam.mode !== 'orbit') cam.setMode(prefs.camera); }
+  if (cam) { cam.shakeAmount = prefs.camShake; cam.move = prefs.camMove ?? 0.5; if (cam.mode !== 'orbit') cam.setMode(prefs.camera); }
 }
 
 function cycleSpectate(dir) {

@@ -1,8 +1,8 @@
 // Effects and chase camera. Particles are simulated in the vertex shader: the CPU only writes a
 // particle once, when it is born, so a street full of smoke costs one draw call and no per-frame work.
 import * as THREE from 'three';
-import { GROUPS, clamp, damp, lerp } from './config.js?v=myau2pjg';
-import { viewPoints } from './vehicle-body.js?v=myau2pjg';
+import { GROUPS, clamp, damp, lerp } from './config.js?v=myau8ht3';
+import { viewPoints } from './vehicle-body.js?v=myau8ht3';
 
 const REDUCED = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 const COUNTS = {
@@ -816,6 +816,7 @@ export class ChaseCam {
     this.pivot = new THREE.Vector3(); this.lagY = 0; this.headroom = 9; this.airK = 0; this.lead = 0;
     this.wrote = new THREE.Vector3(1e9, 0, 0); this.quat = new THREE.Quaternion();
     this.lookX = 0; this.lookY = 0; this.freeYaw = 0; this.freePitch = 0;
+    this.move = 0.5;                          // player setting, how much the camera reacts: 1 = full racing feel, 0 = steady
     this.shakeAmount = 1;                     // player setting, 0 = still
     this.acc = 0; this.vF = 0; this.stretch = 0; this.stretchV = 0;   // how hard the car pulls away from the lens
     this.rate = 0; this.lastYaw = 0; this.into = 0; this.sway = 0;    // looking and leaning into corners
@@ -825,7 +826,7 @@ export class ChaseCam {
 
   static VIEWS = ['chase', 'far', 'cockpit', 'hood', 'bumper'];
   setMode(m) { if (m !== this.mode && (ChaseCam.VIEWS.includes(m) || m === 'orbit')) { this.mode = m; this.vehicle = null; } }
-  shake(amount) { if (!REDUCED.matches) this.trauma = Math.min(1, this.trauma + amount * this.shakeAmount); }
+  shake(amount) { if (!REDUCED.matches) this.trauma = Math.min(1, this.trauma + amount * this.shakeAmount * (0.4 + 0.6 * this.move)); }
   /** Start of a round: sweep in from the front quarter and settle behind the car. */
   sweep() { if (!REDUCED.matches) { this.intro = 1; this.introSide = -this.introSide; } }
 
@@ -836,7 +837,7 @@ export class ChaseCam {
     v.on('land', (e) => {
       if (this.vehicle !== v) return;
       const k = clamp((e?.speed || 0) / 15, 0, 1);
-      this.shake(k * 0.45); this.stretchV -= k * 2.2;
+      this.shake(k * 0.45); this.stretchV -= k * 2.2 * this.move;
       if (!REDUCED.matches) this.kick = Math.min(0.5, this.kick + k * 0.45);
     });
   }
@@ -889,7 +890,7 @@ export class ChaseCam {
     if (snap) { this.vF = vF; this.acc = this.stretch = this.stretchV = this.rate = this.into = this.sway = this.headX = this.headZ = 0; this.lastYaw = carYaw; this.back = false; }
     this.acc = damp(this.acc, clamp((vF - this.vF) / dt, -24, 20), 9, dt); this.vF = vF;
     this.rate = damp(this.rate, flat > 0.35 && vehicle.grounded ? clamp(wrap(carYaw - this.lastYaw) / dt, -3, 3) : 0, 7, dt); this.lastYaw = carYaw;
-    const feel = calm ? 0.3 : 1;
+    const m = this.move, feel = (calm ? 0.3 : 1) * m;
 
     const back = !!opts?.back, S = vehicle.dims;
     const inside = !back && !vehicle.wrecked && (this.mode === 'cockpit' || this.mode === 'hood' || this.mode === 'bumper');
@@ -932,7 +933,7 @@ export class ChaseCam {
     if (hs > 5 && !this.rev) {
       const vy = Math.atan2(-vel.x, -vel.z), off = wrap(vy - want);
       const grip = Math.abs(off) < 2 ? 1 : 0;
-      want += off * grip * lerp(vehicle.drifting ? 0.62 : 0.4, 1, this.airK) * clamp((hs - 5) / 8, 0, 1);
+      want += off * grip * lerp((vehicle.drifting ? 0.62 : 0.4) * (0.4 + 0.6 * m), 1, this.airK) * clamp((hs - 5) / 8, 0, 1);
     }
     if (orbit) { this.orbitA += dt * (calm ? 0 : 0.22); want = this.orbitA; }
 
@@ -947,7 +948,7 @@ export class ChaseCam {
     this.into = damp(this.into, clamp(this.rate * 0.72, -0.5, 0.5) * clamp((hs - 4) / 12, 0, 1) * clamp((this.dist - 2.4) / 2.4, 0, 1) * steady * feel, 3.4, dt);
 
     const climb = hs > 3 ? clamp(vel.y / Math.max(hs, 9), -0.7, 0.7) : 0;
-    const basePitch = (far ? 0.275 : 0.225) - fast * 0.065;   // sinks towards the road as speed builds
+    const basePitch = (far ? 0.275 : 0.225) - fast * 0.065 * m;   // sinks towards the road as speed builds
     const wantPitch = orbit ? 0.2 : clamp(basePitch - climb * lerp(0.55, 0.42, this.airK), -0.02, 0.62);
     this.pitch = damp(this.pitch, wantPitch, 3.4, dt);
 
@@ -975,7 +976,7 @@ export class ChaseCam {
     const tall = cam.aspect < 0.8;
     const size = clamp(((S?.L || 4.4) - 4.4) * 0.75 + tallCar * 0.8, -0.7, 1.2);
     // the lens widens with speed, so the arm shortens a little to keep the car the same size on screen
-    const arm = (orbit ? 6.8 : (far ? 8.1 : 5.75) * (1 - fast * 0.1) + size + this.stretch + this.airK * 1.2 + this.wreckK * 3.5 + io * 2.6) + (tall ? 0.9 : 0);
+    const arm = (orbit ? 6.8 : (far ? 8.1 : 5.75) * (1 - fast * 0.1 * m) + size + this.stretch + this.airK * 1.2 * m + this.wreckK * 3.5 + io * 2.6) + (tall ? 0.9 : 0);
     // pull in under low ceilings instead of scraping along them
     if (this.headroom < 3.9) pitch = Math.min(pitch, Math.max(0.03, Math.asin(clamp((this.headroom - rise - BALL) / arm, 0, 1))));
 
@@ -998,15 +999,15 @@ export class ChaseCam {
     const ahead = (1.4 + this.lead * 5) * (back ? 0.6 : 1), ay = this.yaw + behind + this.into * (back ? 0 : 1);
     v2.copy(this.pivot);
     v2.x -= Math.sin(ay) * ahead * (orbit ? 0 : 1); v2.z -= Math.cos(ay) * ahead * (orbit ? 0 : 1);
-    v2.y += (orbit ? -0.6 : lerp(-0.06, -0.5, this.airK)) - this.kick * 0.5 + climb * ahead * 0.35;
+    v2.y += (orbit ? -0.6 : lerp(-0.06, -0.5, this.airK)) - this.kick * 0.5 * m + climb * ahead * 0.35;
     const turned = Math.abs(wrap(this.lookX + this.freeYaw)) + io;
     if (turned > 0.05 || Math.abs(this.lookY) > 0.1) v2.lerp(this.pivot, clamp(turned * 1.5, 0, 1));
     v2.y += up * (1.2 + this.dist * 0.75); // looking up tilts the view to the sky once the camera is near the ground
     // lean a third of the way with a banked road, and a touch into every corner
     const bw = !calm && !orbit && vehicle.grounded && Math.abs(q.x * q.x + q.z * q.z) < 0.12 ? clamp(hs / 25, 0, 1) : 0;
     const tilt = Math.asin(clamp(2 * (q.x * q.y + q.w * q.z), -1, 1));
-    this.bank = damp(this.bank, (Math.abs(tilt) > 0.12 ? tilt : 0) * 0.34 * bw, 1.6, dt);
-    this.sway = damp(this.sway, calm ? 0 : clamp(this.rate * hs * 0.0019, -0.05, 0.05) * steady, 3, dt);
+    this.bank = damp(this.bank, (Math.abs(tilt) > 0.12 ? tilt : 0) * 0.34 * m * bw, 1.6, dt);
+    this.sway = damp(this.sway, calm ? 0 : clamp(this.rate * hs * 0.0019, -0.05, 0.05) * steady * m, 3, dt);
     const roll = (this.bank + this.sway) * (back ? -1 : 1), sb = Math.sin(roll);
     cam.up.set(-sb * Math.cos(yaw), Math.cos(roll), sb * Math.sin(yaw));
     cam.lookAt(v2);
@@ -1021,13 +1022,13 @@ export class ChaseCam {
       const need = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(25)) / cam.aspect));
       f = clamp(need, base, 76);
     }
-    f += (Math.pow(fast, 1.25) * 18 + boost * 8) * (calm ? 0.35 : 1);
+    f += (Math.pow(fast, 1.25) * 18 + boost * 8) * (calm ? 0.35 : 1) * this.move;
     f = Math.min(f, 92);
     this.fov = this.fov ? damp(this.fov, f, f > this.fov ? 4.5 : 2.6, dt) : f;
     if (Math.abs(cam.fov - this.fov) > 0.01) { cam.fov = this.fov; cam.updateProjectionMatrix(); }
     if (!calm) {
       const rumble = 0.0016 * Math.pow(fast, 3) + boost * 0.0014;
-      const a = (this.trauma * this.trauma * 0.045 + rumble * this.shakeAmount) * shakeK, t = this.t;
+      const a = (this.trauma * this.trauma * 0.045 + rumble * this.shakeAmount * this.move) * shakeK, t = this.t;
       if (a > 1e-5) {
         const nx = Math.sin(t * 47) * 0.6 + Math.sin(t * 29.3 + 1.7) * 0.4, ny = Math.sin(t * 41.7 + 4) * 0.6 + Math.sin(t * 23.1) * 0.4, nz = Math.sin(t * 35.9 + 2) * 0.5;
         cam.quaternion.multiply(q1.setFromEuler(e1.set(nx * a, ny * a, nz * a, 'YXZ')));

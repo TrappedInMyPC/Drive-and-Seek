@@ -1,8 +1,8 @@
 // One texture per car for all its stickers, shared between cars that look the same.
 import * as THREE from 'three';
-import { shapeOf } from './vehicle-body.js?v=myau2pjg';
-import { DECAL_REGION } from './vehicle-materials.js?v=myau2pjg';
-import { unpackDecals, paintDecal, onDecalsChanged } from './decals.js?v=myau2pjg';
+import { shapeOf } from './vehicle-body.js?v=myau8ht3';
+import { DECAL_REGION } from './vehicle-materials.js?v=myau8ht3';
+import { unpackDecals, paintDecal, onDecalsChanged } from './decals.js?v=myau8ht3';
 
 let blank = null;
 export function blankDecals() { return (blank ||= Object.assign(new THREE.DataTexture(new Uint8Array(4), 1, 1), { needsUpdate: true })); }

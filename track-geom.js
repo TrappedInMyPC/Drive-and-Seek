@@ -1,6 +1,6 @@
 // Shape of the speedway as plain maths: the banked oval, runways (jump ramps), tunnels, hills, and the height of the ground anywhere.
 // Racing direction is anticlockwise seen from above (left turns): along +x on the front straight (south, +z), back along -x on the north side.
-import { clamp } from './config.js?v=myau2pjg';
+import { clamp } from './config.js?v=myau8ht3';
 
 export const HALF = 384;                       // map square
 export const R = 140, LS = 200, ARC = Math.PI * R, LAP = 4 * LS + 2 * ARC;   // centreline radius, half a straight, lap length
