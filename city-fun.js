@@ -1,11 +1,11 @@
 // Set pieces woven through the city: harbour railway, rooftop run, goods hoist, car wash, see-saw bridge, barge hop, wind tunnel and blower, storm pipe, skate bowl.
 // Everything that moves follows the shared clock; only the see-saw also answers to the weight of the cars on it.
 import * as THREE from 'three';
-import { GROUPS, clamp, H as STEP } from './config.js?v=myaylimg';
-import { L } from './city-tex.js?v=myaylimg';
-import { Builder, freeBuf } from './city-gfx.js?v=myaylimg';
-import { LampEnv } from './city-kit.js?v=myaylimg';
-import { warmFog } from './track-gfx.js?v=myaylimg';
+import { GROUPS, clamp, H as STEP } from './config.js?v=myb1pwkb';
+import { L } from './city-tex.js?v=myb1pwkb';
+import { Builder, freeBuf } from './city-gfx.js?v=myb1pwkb';
+import { LampEnv } from './city-kit.js?v=myb1pwkb';
+import { warmFog } from './track-gfx.js?v=myb1pwkb';
 
 const PI = Math.PI, E = -PI / 2, W = PI / 2, N = 0, S = PI, mod = (a, n) => ((a % n) + n) % n, ss = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 export const RAIL = { z: 203.9, x0: -185.4, x1: 261.6, shed: 14, v: 14, cycle: 78, n: 6, gap: 13.7, start: 12, cross: [-150, -110, -72, 8, 63, 140, 167.5, 196, 219, 244] };

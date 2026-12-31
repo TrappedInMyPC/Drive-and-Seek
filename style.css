@@ -157,6 +157,10 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px;
 .map .strip { position: absolute; left: calc(100% + 5px); bottom: 0; width: 26px; height: 196px; aspect-ratio: auto; border-width: 2px; border-radius: 9px; } .is-touch .map .strip { top: 0; bottom: auto; height: 108px; }
 .has-strip :is(.pad-lights, .pad-camera) { margin-left: 32px; }
 .hold { position: absolute; top: calc(72px + var(--st)); left: 50%; transform: translateX(-50%); display: grid; justify-items: center; padding: 9px 22px 6px; background: var(--red); color: #fff; border-radius: 10px; font-weight: 700; white-space: nowrap; } .hold b { font: 800 44px/1 var(--plate); font-variant-numeric: tabular-nums; }
+.hornclock { position: absolute; z-index: 2; display: flex; align-items: center; top: calc(68px + var(--st)); left: 50%; transform: translateX(-50%); gap: 7px; height: 28px; padding: 0 12px; border-radius: 14px; background: var(--slate); }
+.hornclock[hidden] { display: none; }
+.hornclock span { font-size: 13px; font-weight: 700; color: var(--quiet); } .hornclock b { font: 700 19px/1 var(--plate); font-variant-numeric: tabular-nums; line-height: 1; min-width: 1.2em; text-align: center; } .hornclock b:empty { display: none; }
+.hornclock.soon b { color: #ffd23d; } .hornclock.now { background: #ffd23d; } .hornclock.now span { color: #1b1e24; }
 .gantry { position: absolute; top: 0; left: 50%; transform: translateX(-50%); display: grid; grid-template-columns: 132px 132px 132px; height: calc(62px + var(--st)); padding-top: var(--st); background: var(--slate); border-radius: 0 0 12px 12px; overflow: hidden; text-align: center; }
 .gantry > div { display: flex; flex-direction: column; align-items: center; justify-content: center; } .gantry span { font-size: 13px; line-height: 1.1; font-weight: 700; color: var(--quiet); white-space: nowrap; } .gantry b { font: 700 38px/.95 var(--plate); font-variant-numeric: tabular-nums; }
 .team { font: 800 20px/1 var(--sign); padding-top: 5px; background: #56636f; } [data-team=red] .team { background: var(--red); } [data-team=blue] .team { background: var(--blue); }
@@ -269,3 +273,5 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px;
   nav.links { flex-wrap: wrap; row-gap: 4px; }
 }
 nav.links button { white-space: nowrap; }
+@media (max-height: 520px), (max-width: 700px) { .hornclock { top: calc(59px + var(--st)); } }
+.is-blind .hornclock, [data-screen=paused] .hornclock { display: none; }

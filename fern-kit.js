@@ -1,8 +1,8 @@
 // Building kit for the Fernandina Beach map: Victorian shopfronts, clapboard houses, sabal palms, live oaks, boats, street furniture.
 // Everything a car can hit goes through the city's Builder, so walls break into bays and fall exactly as they do in the city (city-break.js).
-import { L, TILE } from './city-tex.js?v=myaylimg';
-import { rng } from './config.js?v=myaylimg';
-import { Builder, freeBuf } from './city-gfx.js?v=myaylimg';
+import { L, TILE } from './city-tex.js?v=myb1pwkb';
+import { rng } from './config.js?v=myb1pwkb';
+import { Builder, freeBuf } from './city-gfx.js?v=myb1pwkb';
 
 const PI = Math.PI;
 export const lin3 = (h, k = 1) => [h >> 16 & 255, h >> 8 & 255, h & 255].map((v) => Math.min(255, (v / 255) ** 2.2 * 255 * k));

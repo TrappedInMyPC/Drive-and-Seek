@@ -11,13 +11,13 @@
 //
 // On the speedway every round is played as mode 'blowout': no hiding time, and a blue car that is
 // touched by a red one or wrecked blows up and comes back red in the garage.
-import { cleanSettings, botIndex, MAX_BOTS } from './net.js?v=myaylimg';
-import { DEFAULT_SETTINGS, CAR_COUNT, DRIVERS } from './config.js?v=myaylimg';
+import { cleanSettings, botIndex, MAX_BOTS } from './net.js?v=myb1pwkb';
+import { DEFAULT_SETTINGS, CAR_COUNT, DRIVERS } from './config.js?v=myb1pwkb';
 
 export const PHASES = ['lobby', 'hide', 'seek', 'over'];
 export const TAG_RANGE = 9;
 export const OVER_TIME = 10;
-export const PULSE_EVERY = 40, PULSE_ROAD = 20;   // seconds; the highway is long, so horns sound twice as often
+export const PULSE_EVERY = 40, PULSE_ROAD = 20;   // seconds; the highway and the racetrack are fast, so horns sound twice as often
 export const LOAD_WAIT = 6;     // seconds a start waits for everybody's map
 const MODES = ['infection', 'classic', 'blowout'];
 const TOWNS = ['city', 'fernandina', 'highway'];  // maps played by the hide and seek rules
@@ -682,7 +682,7 @@ export class Match extends EventTarget {
     // A running round keeps its own map and mode whatever the lobby says.
     s.settings = inLobby ? { ...l.settings } : {
       ...l.settings, map: race ? 'speedway' : m.map, mode: m.mode, ...(m.phase === 'seek' ? { seekTime: m.length } : {}),
-      ...(race ? { hideTime: 0, pulse: false } : {}),
+      ...(race ? { hideTime: 0 } : {}),
     };
     s.timeLeft = inLobby ? 0 : Math.max(0, (this._deadline - this._now()) / 1000);
     if (m.phase === 'seek') { // hiders' points tick up on screen; the host books them when caught or at the end
@@ -707,10 +707,18 @@ export class Match extends EventTarget {
     }
   }
 
+  _every() { const m = this.state.settings.map; return m === 'highway' || m === 'speedway' ? PULSE_ROAD : PULSE_EVERY; }
+  /** Seconds until every hider has to honk, null when horns are off or the round ends first. */
+  get honkIn() {
+    const s = this.state;
+    if (s.phase !== 'seek' || !s.settings.pulse) return null;
+    const every = this._every(), left = every - (this._elapsed() % every);
+    return left < s.timeLeft ? left : null;
+  }
   _pulse() {
     const s = this.state;
     if (s.phase !== 'seek' || !s.settings.pulse) { this.pulseActive = false; return; }
-    const every = s.settings.map === 'highway' ? PULSE_ROAD : PULSE_EVERY, t = this._elapsed(), n = Math.floor(t / every);
+    const every = this._every(), t = this._elapsed(), n = Math.floor(t / every);
     this.pulseActive = n >= 1 && t - n * every < PULSE_LENGTH;
     if (n > this._pulses && this.pulseActive) this._emit('pulse', { n });
     this._pulses = Math.max(this._pulses, n);

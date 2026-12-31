@@ -1,7 +1,7 @@
 // Menus and HUD. All DOM is built here inside `root`; text from other players only ever goes through textContent.
-import { DEFAULT_SETTINGS, DRIVERS, clamp } from './config.js?v=myaylimg';
-import { FACES } from './driver-icons.js?v=myaylimg'; // head and shoulders, one per driver
-import * as DECALS from './decals.js?v=myaylimg';
+import { DEFAULT_SETTINGS, DRIVERS, clamp } from './config.js?v=myb1pwkb';
+import { FACES } from './driver-icons.js?v=myb1pwkb'; // head and shoulders, one per driver
+import * as DECALS from './decals.js?v=myb1pwkb';
 
 
 // ---- small DOM helpers ----
@@ -93,7 +93,7 @@ const MAPS = [
 const mapOf = s => (typeof s?.map === 'string' && s.map ? s.map : 'city');
 const mapArt = id => { const s = (MAP_ART[id] || MAP_ART.city)(); s.setAttribute('preserveAspectRatio', 'xMidYMid slice'); return s; };
 const USUAL = { seek: { speedway: 180, highway: 300 }, hide: { highway: 10 } }, usual = (kind, map, city) => USUAL[kind][map] ?? city; // each map's own lengths
-const CITY_ONLY = ['mode', 'hideTime', 'pulse'];
+const CITY_ONLY = ['mode', 'hideTime'];
 const ruleKey = s => JSON.stringify([mapOf(s), s.mode, s.hideTime, s.seekTime, s.seekers, s.bots, s.rounds, s.pulse]);
 
 const FIELDS = [ // round rules, shared by create, solo and lobby
@@ -103,7 +103,7 @@ const FIELDS = [ // round rules, shared by create, solo and lobby
   { key: 'seekers', label: 'Seekers', min: 0, max: 6, step: 1, show: v => v || 'Auto' },
   { key: 'bots', label: 'Bots', min: 0, max: 11, step: 1, show: v => v || 'None' },
   { key: 'rounds', label: 'Rounds', min: 1, max: 10, step: 1, show: String },
-  { key: 'pulse', label: 'Hiders honk every 40 s', highway: 'Hiders honk every 20 s', bool: true },
+  { key: 'pulse', label: 'Hiders honk every 40 s', highway: 'Hiders honk every 20 s', speedway: 'Hiders honk every 20 s', bool: true },
 ];
 const MODE = { infection: 'Caught hiders seek', classic: 'Caught hiders are out' };
 
@@ -117,7 +117,7 @@ export class UI extends EventTarget {
     this.screen = null; this.stack = []; this.net = { status: null, lobbies: [], name: '' };
     this.lobby = null; this.ready = false; this.style = 0; this.driver = 0; this.driverNames = DRIVER_NAMES; this.driverTags = DRIVER_TAGS; this.loadout = {}; this.decalSlot = 'bonnet'; this.decalCat = '*'; this.decalColor = 0; this.decalTop = false; this.styles = STYLE_LIST;
     let phone = false; try { phone = matchMedia('(pointer: coarse)').matches; } catch { /* old browser */ }
-    this.prefs = load('hs-prefs', { quality: phone ? 'low' : 'high', volume: 0.8, invertPitch: false, touchSteer: 'stick', camera: 'chase', gore: 'red', rude: true, lookSpeed: 1, invertLook: false, camShake: 1 });
+    this.prefs = load('hs-prefs', { quality: phone ? 'low' : 'high', volume: 0.8, invertPitch: false, touchSteer: 'stick', camera: 'chase', gore: 'red', rude: true, camShake: 1 });
     this.maps = MAPS; this.unstuck = { ready: true, left: 0 };
     this.soloRules = load('hs-solo', { ...DEFAULT_SETTINGS, bots: 5 });
     this.newLobby = load('hs-lobby', { isPublic: true, max: 8 });
@@ -672,32 +672,30 @@ export class UI extends EventTarget {
       this._slider('Camera shake', 'cam-shake', p.camShake ?? 1, 0, 1.5, 0.1, put('camShake')),
       row('Pedestrian hits', 'gore', [['red', 'Red splash'], ['off', 'Off']]),
       this._switch('Rude humour', p.rude !== false, put('rude')), h('p.hint', { textContent: 'Off hides rude stickers on every car, yours and other people’s.' }),
-      this._slider('Mouse look speed', 'look-speed', p.lookSpeed, 0.3, 2.5, 0.1, put('lookSpeed')),
-      this._switch('Flip up and down when looking', !!p.invertLook, put('invertLook')),
       this._switch('Flip front and back tilt', !!p.invertPitch, put('invertPitch')),
       h('button.link', { textContent: 'Credits', onclick: () => this._open('credits') }));
   }
   _help() {
     const dev = this.root.classList.contains('is-touch') ? 'touch' : this.root.classList.contains('is-pad') ? 'pad' : 'keys';
     const sets = {
-      touch: [['Steer', 'Left thumb, anywhere on the left side'], ['Drift', 'Rest a thumb between Gas and Drift to hold both'], ['Lean', 'Steer hard while you drift'], ['Tilt in the air', 'The same thumb: push for front tilt, pull for back tilt'], ['Look around', 'Drag on the right side'], ['Repair', 'Tap the little car. It needs 18 s between repairs']],
-      keys: [['Drive', 'W A S D or arrow keys'], ['Boost', 'Shift'], ['Drift', 'Space'], ['Lean', 'Q and E on the ground'], ['Front and back tilt', 'W and S in the air'], ['Turn and roll', 'A and D, Q and E in the air'], ['Repair', 'F, every 18 s'], ['Flip upright', 'R'], ['Horn', 'H'], ['Headlights', 'L'], ['Look around', 'Move the mouse. The view swings back by itself'], ['Free the mouse', 'Esc'], ['Change camera', 'C'], ['Look behind', 'Hold B'], ['Full screen', 'Alt and Enter']],
-      pad: [['Gas and brake', 'Right and left trigger'], ['Boost', 'A or Cross'], ['Drift', 'X or Square'], ['Lean', 'Bumpers'], ['Tilt in the air', 'Left stick, bumpers to roll'], ['Repair', 'Y or Triangle, every 18 s'], ['Flip upright', 'B or Circle'], ['Horn', 'Press the left stick'], ['Headlights', 'D-pad up'], ['Look around', 'Right stick'], ['Change camera', 'Press the right stick'], ['Look behind', 'Hold D-pad down']],
+      touch: [['Steer', 'Left thumb, anywhere on the left side'], ['Drift', 'Rest a thumb between Gas and Drift to hold both'], ['Wheelie', 'At speed, hold Gas and Brake together'], ['Tilt in the air', 'The same thumb: push for front tilt, pull for back tilt'], ['Repair', 'Tap the little car. It needs 18 s between repairs']],
+      keys: [['Drive', 'W A S D or arrow keys'], ['Boost', 'Shift'], ['Drift', 'Space'], ['Wheelie', 'At speed, hold W and S together'], ['Front and back tilt', 'W and S in the air'], ['Turn and roll', 'A and D, Q and E in the air'], ['Repair', 'F, every 18 s'], ['Flip upright', 'R'], ['Horn', 'H'], ['Headlights', 'L'], ['Change camera', 'C'], ['Look behind', 'Hold B'], ['Full screen', 'Alt and Enter']],
+      pad: [['Gas and brake', 'Right and left trigger'], ['Boost', 'A or Cross'], ['Drift', 'X or Square'], ['Wheelie', 'At speed, hold both triggers'], ['Tilt in the air', 'Left stick, bumpers to roll'], ['Repair', 'Y or Triangle, every 18 s'], ['Flip upright', 'B or Circle'], ['Horn', 'Press the left stick'], ['Headlights', 'D-pad up'], ['Change camera', 'Press the right stick'], ['Look behind', 'Hold D-pad down']],
     };
     const table = h('dl.keys'), fill = k => table.replaceChildren(...sets[k].map(([a, b]) => h('div', null, h('dt', { textContent: a }), h('dd', { textContent: b })))); fill(dev);
     return this._board('How to play', { wide: true }, h('div.cols', null,
       h('div.rulesay', null,
         h('p', null, h('b.blue', { textContent: 'Blue cars hide.' }), ' You get a head start. Park somewhere sneaky, lights off, and stay out of sight until time runs out.'),
         h('p', null, h('b.red', { textContent: 'Red cars seek.' }), ' Touch a blue car with yours to catch it. Listen for engines and horns.'),
-        h('p', { textContent: 'When a hider honks, every seeker gets a blue horn on the mini map at that spot. By default all hiders honk every 40 s, so don’t stay put.' }),
+        h('p', { textContent: 'When a hider honks, every seeker gets a blue horn on the mini map at that spot. By default all hiders honk every 40 s, so don’t stay put. The countdown under the clock shows when.' }),
         h('p', { textContent: 'Hard hits bend your car and make it slower. Repair it when you can, then get moving again.' }),
-        h('p', { textContent: 'Lean into a barrier or kerb at speed and it launches you. Hit it flat and it just hurts.' }),
+        h('p', { textContent: 'Hit a barrier or kerb at speed with the nose up, in a wheelie, or while sliding, and it launches you. Hit it flat and it just hurts.' }),
         h('p', { textContent: 'Flip or roll in the air and land it on your wheels for a small boost.' }),
         h('p', { textContent: 'Most buildings break if you hit them fast enough. Drive in to hide, or bring a small one down.' }),
         h('p', { textContent: 'The city doesn’t stop for you. Buses run their routes, the drawbridge lifts on a timer and the wrecking ball always wins.' }),
         h('p', { textContent: 'Fernandina Beach plays by the same rules in a small Florida harbour town. The docks end in water, so mind the edge.' }),
         h('p', { textContent: 'The highway is one long loop, all one way, and hiders get ten seconds. The strip beside the map shows the whole lap with you in the middle. Horns sound every 20 s there.' }),
-        h('p', { textContent: 'On the speedway nobody hides and red leaves the garage at once. One touch from red or too much damage and a blue car explodes, then comes back red. Red cars that wreck restart from the garage. No repairs for anyone.' }),
+        h('p', { textContent: 'On the speedway nobody hides and red leaves the garage at once. One touch from red or too much damage and a blue car explodes, then comes back red. Red cars that wreck restart from the garage. No repairs for anyone. Horns sound every 20 s there too.' }),
         h('p', { textContent: 'Choose your car, your driver and your livery in the garage. Every panel takes a stripe or pattern with a badge or number on top.' }),
         h('p', { textContent: 'Wedged in somewhere? Pause and choose “Unstuck my car”.' })),
       h('div', null, this._segment('Controls for', [['touch', 'Touch'], ['keys', 'Keyboard'], ['pad', 'Gamepad']], dev, fill), table)));
@@ -763,7 +761,7 @@ export class UI extends EventTarget {
     const ring = svg('0 0 64 64', '<circle class="track" cx="32" cy="32" r="29"/><circle class="fill" cx="32" cy="32" r="29" pathLength="100"/>', 'ring');
     e.ring = ring.lastElementChild;
     const hud = h('div.hud', null,
-      h('div.gantry', null, e.team = h('div.team'), h('div.clock', null, e.caption = h('span'), e.time = h('b')), h('div.left', { title: 'Hiders left' }, e.left = h('b'), e.leftOf = h('span'))),
+      h('div.gantry', null, e.team = h('div.team'), h('div.clock', null, e.caption = h('span'), e.time = h('b')), h('div.left', { title: 'Hiders left' }, e.left = h('b'), e.leftOf = h('span'))), e.horn = h('div.hornclock', { hidden: true }, e.hornCap = h('span'), e.hornIn = h('b')),
       h('div.map', null, e.map = h('canvas', { width: 10, height: 10 }), e.strip = h('canvas.strip', { width: 10, height: 10, hidden: true }), e.area = h('p')),
       h('div.top-right', null, this._fullBtn(true), h('button.icon', { 'aria-label': 'Pause', onclick: ev => { ev.currentTarget.blur(); this._emit('pause'); } }, ICON.pause())),
       e.feed = h('ul.feed', { 'aria-live': 'polite' }),
@@ -791,6 +789,8 @@ export class UI extends EventTarget {
 
   updateHUD(d) {
     if (!d || this.screen !== 'game' && this.screen !== 'paused') return;
+    { const e = this.el, n = d.honkIn == null ? null : Math.ceil(d.honkIn), key = d.honking ? 'now' : n;
+      if (key !== this._hornKey) { this._hornKey = key; e.horn.hidden = key == null; e.horn.classList.toggle('now', !!d.honking); e.horn.classList.toggle('soon', !d.honking && n <= 5); e.hornCap.textContent = d.honking ? 'Honk!' : 'Honk in'; e.hornIn.textContent = d.honking ? '' : n; } }
     const e = this.el, hud = this.hudEl, t = num(d.timeLeft), team = d.team === 'red' ? 'red' : d.team === 'blue' ? 'blue' : 'grey', spec = d.spectating != null && d.spectating !== false;
     this._data(hud, 'team', spec ? 'grey' : team);
     const race = d.map === 'speedway' || !!d.mortal || mapOf(this.rulesNow) === 'speedway';

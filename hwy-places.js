@@ -1,12 +1,12 @@
 // Zones, exits and hiding places of the Ten Lane Highway. Everything is set out in road coordinates (s along, u to the right).
-import { L } from './city-tex.js?v=myaylimg';
-import { rng } from './config.js?v=myaylimg';
-import * as M from './hwy-map.js?v=myaylimg';
-import { fernKit } from './fern-kit.js?v=myaylimg';
-import { kit } from './city-kit.js?v=myaylimg';
-import { KINDS } from './fern-props.js?v=myaylimg';
-import { US, WATER } from './hwy-ground.js?v=myaylimg';
-import { SOD, WHT, OPEN } from './hwy-layout.js?v=myaylimg';
+import { L } from './city-tex.js?v=myb1pwkb';
+import { rng } from './config.js?v=myb1pwkb';
+import * as M from './hwy-map.js?v=myb1pwkb';
+import { fernKit } from './fern-kit.js?v=myb1pwkb';
+import { kit } from './city-kit.js?v=myb1pwkb';
+import { KINDS } from './fern-props.js?v=myb1pwkb';
+import { US, WATER } from './hwy-ground.js?v=myb1pwkb';
+import { SOD, WHT, OPEN } from './hwy-layout.js?v=myb1pwkb';
 
 const PI = Math.PI, { pos, roadY, gap, wrap, frame, EDGE, LEN, WORKS, TOLL } = M;
 // lights off the road that brighten the ground: [s, u, radius, strength]

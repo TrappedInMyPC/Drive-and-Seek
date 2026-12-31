@@ -1,11 +1,11 @@
 // Vehicle: a custom ray-cast car on a rapier dynamic body, its damage state, networking and visuals.
 // Physics runs without a renderer: when ctx.scene is missing (or ctx.headless is set) no meshes are built.
 import * as THREE from 'three';
-import { GRAVITY, TEAM_COLOR, GROUPS, DRIVERS, clamp, lerp, damp } from './config.js?v=myaylimg';
-import { STYLES, PANELS, COM_H, MASS, panelCentres } from './vehicle-styles.js?v=myaylimg';
-import { buildCarMesh } from './vehicle-mesh.js?v=myaylimg';
-import { shapeOf } from './vehicle-body.js?v=myaylimg';
-import { packDecals, unpackDecals } from './decals.js?v=myaylimg';
+import { GRAVITY, TEAM_COLOR, GROUPS, DRIVERS, clamp, lerp, damp } from './config.js?v=myb1pwkb';
+import { STYLES, PANELS, COM_H, MASS, panelCentres } from './vehicle-styles.js?v=myb1pwkb';
+import { buildCarMesh } from './vehicle-mesh.js?v=myb1pwkb';
+import { shapeOf } from './vehicle-body.js?v=myb1pwkb';
+import { packDecals, unpackDecals } from './decals.js?v=myb1pwkb';
 
 export { STYLES, buildCarMesh, PANELS, COM_H };
 
@@ -16,7 +16,7 @@ export const TUNE = {
   muFront: 1.42, muRear: 1.5, muDrift: 1.08,
   latTarget: 17.5, maxSteer: 0.62,
   springHz: 1.75, dampBump: 0.5, dampRebound: 0.72, travel: 0.27, bumpAt: 0.19,
-  airPitchRate: 6.4, airRollRate: 6.4, airYawRate: 2.9, airPitchAcc: 18, airRollAcc: 20, airYawAcc: 8,
+  airPitchRate: 5.7, airRollRate: 5.1, airYawRate: 2.32, airPitchAcc: 13.5, airRollAcc: 13.6, airYawAcc: 6.4,   // roll and yaw 20 % calmer than pitch was tuned with
   boostBurn: 1 / 2.8, boostRegen: 1 / 9,
   repairTime: 1.2, repairCooldown: 18,
 };
@@ -25,8 +25,8 @@ const SKIRT = ((2 << 16) | 2 | 4) >>> 0, GRACE_HULL = ((2 << 16) | 1 | 4) >>> 0,
 const GEARS = [11, 19, 27, 35, 44, 62];
 const NET_HEAD = 20, NET_DENT = 6, NET_DELAY = 120, NET_EXTRAP = 250, TMOD = 1 << 22;
 const F_BOOST = 1, F_DRIFT = 2, F_BRAKE = 4, F_HONK = 8, F_LIGHTS = 16, F_AIR = 32, F_REVERSE = 64, F_GHOST = 128, F_THROTTLE = 512, F_TELE = 256, F_WRECK = 1024, F_GRACE = 2048;
-const LEAN_ANGLE = 0.165;   // radians of body lean at full input
-const DEAD = { throttle: 0, steer: 0, drift: false, boost: false, pitch: 0, roll: 0, lean: 0 };
+const WHEELIE = { nose: 0.36, from: 7, keep: 4.5 };      // radians up; m/s to lift the front, m/s to hold it
+const DEAD = { throttle: 0, steer: 0, drift: false, boost: false, pitch: 0, roll: 0, wheelie: false };
 const BURN = 1.7, WRECK_AT = 0.1;                         // seconds after explode()
 const LAUNCH_MIN = 11, LAUNCH_FULL = 24, LAUNCH_WAIT = 0.8;    // m/s, m/s, s
 const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -55,7 +55,7 @@ export class Vehicle {
     const S = this.dims = STYLES[this.style];
     this.half = [S.W / 2, S.H / 2, S.L / 2];
     this.boxOffset = [0, S.H / 2 - COM_H + 0.06, 0];
-    this.input = { throttle: 0, steer: 0, drift: false, boost: false, pitch: 0, roll: 0, lean: 0 };
+    this.input = { throttle: 0, steer: 0, drift: false, boost: false, pitch: 0, roll: 0, wheelie: false };
     this.group = new THREE.Group(); this.group.name = 'car';
     this.position = new THREE.Vector3(); this.quaternion = new THREE.Quaternion(); this.velocity = new THREE.Vector3();
     this.angularVelocity = new THREE.Vector3();
@@ -116,8 +116,8 @@ export class Vehicle {
     this.boostFuel = 1; this.boosting = false; this._boostLock = false; this._regenWait = 0;
     this.braking = false; this.reversing = false; this.throttle = 0; this.scrape = null;
     this.steerSm = 0; this.steerAngle = 0; this._driftDir = 0; this._grip = 1; this._chi = null; this._chiRate = 0; this.slipAngle = 0;
-    this._restT = 0; this._stuck = this._tipT = this._rightT = 0; this._tried = null; this._pre = null; this._crashT = 9; this._crashSum = 0; this._crashPeak = 0;
-    this._landV = 0; this._wobble = 0; this._launchWait = this._launchT = this._looseT = 0; this._noseSm = this._rollSm = 0; this._ahead = null; this._leanSm = 0; this._smashN = 0; this._boostOn = false; this._flameT = this._pushV = 0; this._pushRate = 1; this._flipReset();
+    this._restT = 0; this._stuck = this._tipT = this._rightT = this._perchT = this._sideT = 0; this._tried = null; this._pre = null; this._crashT = 9; this._crashSum = 0; this._crashPeak = 0;
+    this._landV = 0; this._wobble = 0; this._launchWait = this._launchT = this._looseT = 0; this._noseSm = this._rollSm = 0; this._ahead = null; this.wheelie = 0; this._smashN = 0; this._boostOn = false; this._flameT = this._pushV = 0; this._pushRate = 1; this._flipReset();
     for (const w of this.wheels) { w.staticF = w.staticL = 0; w.spinV = 0; w.slip = w.skid = 0; }
     this._clearDamage(); this.repairCooldown = 0; this.repairing = 0; this._repairT = 0;
   }
@@ -202,7 +202,7 @@ export class Vehicle {
    */
   _selfRight(dt, wd) {
     const U = this.up, F = this.forward, R = this.right, V = this.velocity, W = this.angularVelocity, G = this._gn;
-    const flat = wd >= 3 ? 1 : U.y, slow = V.lengthSq() < 9;
+    const flat = wd >= 3 && G.y > 0.5 ? 1 : U.y, slow = V.lengthSq() < 9;
     if (this._rightT > 0) {
       this._rightT -= dt;
       if (U.y > 0.93 || (this._rightT < 0.9 && flat === 1)) { this._rightT = 0; W.multiplyScalar(0.3); this.body.setAngvel({ x: W.x, y: W.y, z: W.z }, true); return false; }
@@ -220,6 +220,44 @@ export class Vehicle {
     const up = 3.4 + 0.5 * Math.max(0, this.dims.H - 1.4);
     V.y = Math.max(V.y, up); this.body.setLinvel({ x: V.x * 0.5, y: V.y, z: V.z * 0.5 }, true);
     return true;
+  }
+
+  /**
+   * Hanging there: at rest, but not standing on its wheels (perched on something, propped up on one side, nose in the air).
+   * No car has any business staying like that, so after a second it hops to the nearest clear, flat ground, pressed keys or not.
+   */
+  _unperch(dt, wd) {
+    const V = this.velocity, W = this.angularVelocity, U = this.up, w = this.wheels;
+    if (this._rightT > 0 || this._onPlat || V.lengthSq() > 1.7 || W.lengthSq() > 1.5) { this._perchT = Math.max(0, (this._perchT || 0) - dt * 2); return; }
+    // fewer than three tyres down, or three with the body well off the level of the ground under it
+    const G = this._gn, off = wd <= 2 || (wd === 3 && U.dot(G) < 0.985) || U.y < 0.8 && (wd < 4 || G.y < 0.5);
+    this._perchT = off ? (this._perchT || 0) + dt : 0;
+    if (this._perchT < (wd <= 1 ? 0.8 : 1.1)) return;
+    this._perchT = 0;
+    const L = this._perch ||= { p: new THREE.Vector3(1e9, 0, 0), n: 0 }, P = this.position;
+    if (P.distanceToSquared(L.p) > 9) { L.p.copy(P); L.n = 0; }
+    if (++L.n > 3) { L.n = 0; this._emit('marooned', {}); return; }          // three hops did not do it: back to the road
+    const d = this._clearWay(L.n), up = 3.8 + 0.5 * L.n, t = 2 * up / -GRAVITY, k = d.len / t;
+    this.body.setLinvel({ x: d.x * k, y: up, z: d.z * k }, true);
+    // land level: take the tilt out during the hop
+    this.body.setAngvel({ x: -U.z * 2.6, y: 0, z: U.x * 2.6 }, true);
+    this._flip.dirty = true; this._crashT = 0;
+  }
+  /** The direction, of twelve, with room to go and the most even ground at the end of it. */
+  _clearWay(turn) {
+    const { physics } = this.ctx, P = this.position, ray = this._ray, best = { x: this.forward.x, z: this.forward.z, len: 2.4, s: 1e9 }, hl = this.dims.wb / 2, hw = this.dims.track / 2;
+    const F = this.forward, l = Math.hypot(F.x, F.z) || 1, fx = F.x / l, fz = F.z / l;
+    const cast = (x, y, z, dx, dy, dz, len) => { ray.origin = { x, y, z }; ray.dir = { x: dx, y: dy, z: dz }; const h = physics.castRay(ray, len, true, undefined, GROUPS.rayWorld, undefined, this.body); return h ? h.timeOfImpact : -1; };
+    for (let i = 0; i < 12; i++) for (const len of [2.2, 3.6]) {
+      const a = i * Math.PI / 6 + turn * 0.26, x = Math.cos(a), z = Math.sin(a), reach = Math.abs(x * fx + z * fz) * (hl + 0.9) + Math.abs(x * fz - z * fx) * (hw + 0.3);
+      let s = len * 0.15;
+      const wall = cast(P.x, P.y + 0.75, P.z, x, 0, z, len + reach); if (wall >= 0) s += 6 + (len + reach - wall) * 2;
+      let lo = 1e9, hi = -1e9;
+      for (const [u, v] of [[hl, hw], [hl, -hw], [-hl, hw], [-hl, -hw], [0, 0]]) { const t = cast(P.x + x * len + fx * u - fz * v, P.y + 0.9, P.z + z * len + fz * u + fx * v, 0, -1, 0, 7); if (t < 0) { s += 8; continue; } const y = P.y + 0.9 - t; lo = Math.min(lo, y); hi = Math.max(hi, y); }
+      s += Math.max(0, hi - lo) * 9 + Math.max(0, P.y - 3 - lo) * 2;
+      if (s < best.s) { best.s = s; best.x = x; best.z = z; best.len = len; }
+    }
+    return best;
   }
 
   /**
@@ -243,24 +281,20 @@ export class Vehicle {
     return beached || wedged ? { beached, wedged } : null;
   }
 
-  /** How far the left wheels reach down (and the right ones tuck up) for the lean, in metres. */
-  _reach() {
-    let k = this._leanSm || 0;
-    if (this.mode === 'remote') { // their lean is not sent: read it from the body, beyond ordinary cornering roll
-      const G = this._gn, R = this.right, phi = Math.asin(clamp(-(R.x * G.x + R.y * G.y + R.z * G.z), -1, 1));
-      k = this._farLean = lerp(this._farLean || 0, clamp((Math.abs(phi) - 0.07) / 0.09, 0, 1) * Math.sign(phi), 0.15);
-    }
-    return clamp(k, -1, 1) * LEAN_ANGLE * this.dims.track / 2;
+  /** Both pedals at speed: ease the front up; let go and it comes down softly. this.wheelie = 0..1. */
+  _wheelieStep(dt, on, wd) {
+    const vF = this.velocity.dot(this.forward), w = this.wheels, rear = w.some((q) => !q.front && q.contact);
+    const go = on && !this.drifting && this.up.y > 0.55 && (this.wheelie > 0 ? vF > WHEELIE.keep && this._airT < 0.25 : vF > WHEELIE.from && wd >= 3 && rear);
+    if (go && !this.wheelie) { const S = this.dims, tail = Math.max(0.4, this.half[2] - (S.zf + S.wb)); this._wheelieNose = clamp(Math.asin(clamp((S.hull[0] + 0.02) / tail, 0, 1)), 0.2, WHEELIE.nose); }   // as high as the back bumper allows
+    this.wheelie = approach(this.wheelie, go ? 1 : 0, dt * (go ? 2.4 : 2.8));
   }
 
   _castWheels(dt) {
     const { physics } = this.ctx, P = this.position, U = this.up, R = this.right, F = this.forward, ray = this._ray;
     let down = 0, plats = 0, bx = 0, by = 0, bz = 0, yaw = 0;
     ray.dir = { x: -U.x, y: -U.y, z: -U.z };
-    // Leaning reaches down with the springs on the high side and tucks up the low side, so all four tyres keep their grip.
-    const reach = this._reach();
     for (const w of this.wheels) {
-      const y = this._rayTop, z = -w.z, len = this._rayLen + reach * (w.x < 0 ? 1 : -1);
+      const y = this._rayTop, z = -w.z, len = this._rayLen;
       ray.origin = { x: P.x + R.x * w.x + U.x * y + F.x * z, y: P.y + R.y * w.x + U.y * y + F.y * z, z: P.z + R.z * w.x + U.z * y + F.z * z };
       const hit = physics.castRayAndGetNormal(ray, len, true, undefined, GROUPS.rayWheel, undefined, this.body);
       let ok = false;
@@ -281,7 +315,7 @@ export class Vehicle {
       }
       if (!ok) { w.comp = Math.max(0, w.comp - dt * 1.6); w.load = 0; w.hit = null; w.dyn = w.plat = false; w.staticF = w.staticL = 0; }
       w.contact = ok;
-      w.y = this._wheelDroopY - reach * (w.x < 0 ? 1 : -1) + Math.min(w.comp, TUNE.travel);
+      w.y = this._wheelDroopY + Math.min(w.comp, TUNE.travel);
     }
     this._onPlat = plats >= 2;                            // riding something that moves: drive relative to it
     if (this._onPlat) { this._base.set(bx / plats, by / plats, bz / plats); this._baseYaw = -yaw / plats; } else { this._base.set(0, 0, 0); this._baseYaw = 0; }
@@ -438,13 +472,17 @@ export class Vehicle {
     const I = dying ? DEAD : this.input, P = this.position, V = this.velocity, W = this.angularVelocity, U = this.up, R = this.right, F = this.forward;
     let throttle = clamp(+I.throttle || 0, -1, 1), steer = clamp(+I.steer || 0, -1, 1);
     let drift = !!I.drift, boost = !!I.boost;
-    const pitch = clamp(+I.pitch || 0, -1, 1), roll = clamp(+I.roll || 0, -1, 1), leanIn = clamp(+I.lean || 0, -1, 1);
+    const pitch = clamp(+I.pitch || 0, -1, 1), roll = clamp(+I.roll || 0, -1, 1);
     const free = !this.frozen;
     this.throttle = throttle;
     if (!free) { boost = false; drift = false; }
 
     // sleep when parked: no creep, no cost
-    const idle = !throttle && !steer && !boost && !pitch && !roll && !leanIn;
+    const idle = !throttle && !steer && !boost && !pitch && !roll;
+    if (this.body.isSleeping()) {
+      this._doze = (this._doze || 0) + dt;
+      if (free && !dying && !this.ghost && this._doze > 0.4) { this._doze = 0; if (this._castWheels(dt) < 4) this.body.wakeUp(); }
+    }
     if (this.body.isSleeping()) {
       if ((idle || this.frozen) && !dying) {
         this._pre = { x: 0, y: 0, z: 0 }; this.speed = 0; this._boostOn = this.boosting = this.braking = this.reversing = false;
@@ -458,7 +496,9 @@ export class Vehicle {
     const dmg = this.damage;
     let wd = this._castWheels(dt);
     if (free && !dying && this._selfRight(dt, wd)) { wd = 0; for (const w of this.wheels) { w.contact = false; w.load = 0; } }   // being set back on its wheels
+    if (free && !dying && !this.ghost) this._unperch(dt, wd);
     if (free && !dying && this._launchStep(dt, wd)) wd = 0;   // off a kerb or barrier: the wheels let go for a moment
+    this._wheelieStep(dt, !!I.wheelie && free && !dying, wd);
     this.wheelsDown = wd;
     const wasAir = this._airT;
     if (wd === 0) { this._airT += dt; } else if (wd >= 2 || this._airT < 0.1) {
@@ -556,7 +596,7 @@ export class Vehicle {
       const vn = vx * nx + vy * ny + vz * nz;
       const cv = -vn / w.un;                                 // compression speed
       const over = Math.max(0, w.comp - TUNE.bumpAt);
-      let N = k * Math.min(w.comp, 0.4) + over * k * (cv > 0 || this._softLand <= 0 ? 4.5 : 1.2) + (cv > 0 ? this._cb * (1 + fall * 0.55 + Math.min(1, cv / 9)) : this._cr * (1 + (this._softLand > 0 ? 0.5 : 0))) * cv;
+      let N = k * (this.wheelie > 0 && !w.front ? 1 + 0.9 * this.wheelie : 1) * Math.min(w.comp, 0.4) + over * k * (cv > 0 || this._softLand <= 0 ? 4.5 : 1.2) + (cv > 0 ? this._cb * (1 + fall * 0.55 + Math.min(1, cv / 9)) : this._cr * (1 + (this._softLand > 0 ? 0.5 : 0))) * cv;
       N = clamp(N, 0, w.dyn ? Math.min(MASS * 14, w.hit.mass() * 60) : MASS * 62);
       w.load = N;
       add(rx, ry, rz, nx * N * dt, ny * N * dt, nz * N * dt);
@@ -577,7 +617,7 @@ export class Vehicle {
       const curve = a < 0.13 ? 1 - (1 - a / 0.13) ** 2 : 1 - 0.14 * clamp((a - 0.2) / 0.5, 0, 1);
       let Fs = -Math.sign(vs) * Math.min(muN * curve, Math.abs(vs) * mq / dt * 0.55);
       // longitudinal
-      let Fl = drive * MASS * (w.front ? 0.21 : 0.29);
+      let Fl = drive * MASS * (this.wheelie > 0 ? (w.front ? 0 : 0.5) : w.front ? 0.21 : 0.29);
       const stop = Math.abs(vl) * mq / dt * 0.6;
       const br = (brake * TUNE.brake * (1 - 0.15 * dmg) * (w.front ? 0.3 : 0.2) + coast * 0.25 + (w.front ? 0 : handbrake * TUNE.brake * 0.5)) * MASS;
       if (br > 0) Fl -= Math.sign(vl) * Math.min(br, stop);
@@ -621,7 +661,8 @@ export class Vehicle {
       } else {
         // stability: follow the yaw rate the steering asks for; helps catch slides without hiding them
         const des = clamp(vF * Math.tan(delta) / S.wb, -TUNE.latTarget / Math.max(sp, 3), TUNE.latTarget / Math.max(sp, 3)) + (g < 1 && sp > 5 ? beta * 2.2 * Math.sign(vF || 1) : 0);
-        angI(0, -clamp((des - yawR) * lerp(3, 6, clamp(sp / 25, 0, 1)), -9, 9) * part, 0);
+        if (this.wheelie > 0.3) angI(0, -clamp((des * 0.8 - yawR) * 16, -20, 20), 0);           // front tyres are up: steered by the driver's weight
+        else angI(0, -clamp((des - yawR) * lerp(3, 6, clamp(sp / 25, 0, 1)), -9, 9) * part, 0);
         if (drift && Math.abs(steer) > 0.3 && throttle > 0 && avF <= 5) angI(0, -(steer * 3 - yawR) * 9 * part, 0);   // donuts
       }
     }
@@ -633,24 +674,34 @@ export class Vehicle {
       if (Math.abs(steer) > 0.2 && sp < 3) angI(0, -clamp((steer * (throttle < 0 ? -1 : 1) * 1.7 - yawR) * 9, -13, 13), 0);
     }
 
-    // ---- leaning on the suspension: a target angle, so it can never tip the car over
-    if (wd >= 2 && free && !dying && U.y > 0.5) {
-      this._leanSm = approach(this._leanSm || 0, leanIn, dt * 6);
-      if (Math.abs(this._leanSm) > 0.01) { // the springs do the leaning (see _reach); this only makes it brisk
-        const G = this._gn, phi = Math.asin(clamp(-(R.x * G.x + R.y * G.y + R.z * G.z), -1, 1));   // + = right side down
-        const tq = clamp((this._leanSm * LEAN_ANGLE - phi) * 30000 + wz * 2600, -7000, 7000);
-        angI(0, 0, -tq / INERTIA.z);
+    // ---- wheelie: the nose is held at an angle over the back axle, let down gently, and kept level sideways
+    if (this.wheelie > 0 && wd >= 1 && wd <= 4) {
+      const G = this._gn, nose = Math.asin(clamp(F.x * G.x + F.y * G.y + F.z * G.z, -1, 1)), side = Math.asin(clamp(R.x * G.x + R.y * G.y + R.z * G.z, -1, 1));
+      const des = clamp((this._wheelieNose * this.wheelie - nose) * 7, -1.5, 2.6);
+      angI(clamp((des - wx) * 22 + (nose > 0.03 ? 9 : 0), -26, 34), 0, clamp((-side * 5 - wz) * 10, -14, 14));
+    }
+    // ---- up on two side wheels, moving or not: the tyres would carry it like that for ever, so bring it back down flat
+    if (free && !dying) {
+      const G = this._gn, wall = G.y < 0.5 && wd > 0;                // tyres on a wall: a wall is not a road, down is down
+      const side = Math.asin(clamp(wall ? R.y : R.x * G.x + R.y * G.y + R.z * G.z, -1, 1)), low = wall || (wd > 0 ? wd < 4 : this._airT < 0.3 && this._sideT > 0);
+      this._sideT = low && Math.abs(side) > 0.2 ? (this._sideT || 0) + dt : 0;
+      if (this._sideT > 0.3 && !this._rightT) {
+        const over = Math.min(1, (this._sideT - 0.3) * 3);
+        angI(0, 0, clamp((-Math.sign(side) * clamp(Math.abs(side) * 4, 1, 4) - wz) * 14, -34, 34) * over);
+        if (U.y < 0.7) { jy += MASS * 5 * dt * over; if (wall) { jx += G.x * MASS * 7 * dt * over; jz += G.z * MASS * 7 * dt * over; } }       // take some weight off the tyres that prop it up
+        this._flip.dirty = true;
       }
-    } else this._leanSm = 0;
+    }
     // boosting lifts the nose a little
-    if (this._boostOn && wd >= 3 && vF > 5) angI(6.5, 0, 0);
+    if (this._boostOn && wd >= 3 && vF > 5 && !this.wheelie) angI(6.5, 0, 0);
 
     // ---- in the air
     if (wd === 0 && free && !dying) {
       const dead = this._stuck > 0.35 ? 2.4 : 1;               // lying on the roof or side: enough torque to roll back over
       const axis = (inp, rate, max, acc, rest) => (inp ? clamp((inp * max - rate) * 9, -acc, acc) : clamp(-rate * rest, -acc * 0.6, acc * 0.6));
-      let ax = axis(-pitch, wx, TUNE.airPitchRate, TUNE.airPitchAcc * dead, 3.2);
-      let az = axis(-roll, wz, TUNE.airRollRate, TUNE.airRollAcc * dead, 3.4);
+      // a tonne of car: it takes a moment to start turning and a moment to stop
+      let ax = axis(-pitch, wx, TUNE.airPitchRate, TUNE.airPitchAcc * dead, 2.3);
+      let az = axis(-roll, wz, TUNE.airRollRate, TUNE.airRollAcc * dead, 2.4);
       const ay = axis(-steer, wy, TUNE.airYawRate, TUNE.airYawAcc, 1.6);
       if (!pitch && !roll && this._airT > 0.12 && this._stuck === 0) {
         // nose follows the flight path a little when the car is already about level; never saves a bad landing
@@ -669,7 +720,8 @@ export class Vehicle {
       const d = Math.min(this._pushV, this._pushRate * dt), G = this._gn, fg = F.dot(G), s = vF < -3 ? -1 : 1; this._pushV -= d;
       if (avF < TUNE.boostTop * (this.gearing || 1) - 1) { const b = MASS * d * s; jx += (F.x - G.x * fg) * b; jy += (F.y - G.y * fg) * b; jz += (F.z - G.z * fg) * b; }
     }
-    jy += GRAVITY * MASS * dt;
+    const tumbling = wd === 0 && this._airT > 0.15 && !dying ? clamp((Math.hypot(wx, wz) - 1) / 2, 0, 1) : 0;   // flipping cars come down heavier
+    jy += GRAVITY * MASS * dt * (1 + 0.18 * tumbling);
     if (jx || jy || jz) this.body.applyImpulse({ x: jx, y: jy, z: jz }, true);
     if (tx || ty || tz) this.body.applyTorqueImpulse({ x: tx, y: ty, z: tz }, true);
     this._pre = { x: V.x + jx / MASS, y: V.y + jy / MASS, z: V.z + jz / MASS };
@@ -905,7 +957,7 @@ export class Vehicle {
     b.setLinvel({ x: 0, y: 0, z: 0 }, true); b.setAngvel({ x: 0, y: 0, z: 0 }, true);
     this._read(); this._pPrev.copy(this.position); this._qPrev.copy(this.quaternion);
     this.group.position.copy(this.position); this.group.quaternion.copy(this.quaternion);
-    this._pre = null; this._restT = 0; this._stuck = this._tipT = this._rightT = 0; this._tried = null; this._airT = 0; this.airTime = 0; this._chi = null; this.drifting = false; this._ahead = null; this._looseT = 0; if (this._stop) this._stop.on = false; this._flameT = this._pushV = 0; this._flipReset(); this.steerSm = 0; this._grip = 1;
+    this._pre = null; this._restT = 0; this._stuck = this._tipT = this._rightT = this._perchT = this._sideT = 0; this._tried = null; this._airT = 0; this.airTime = 0; this._chi = null; this.drifting = false; this._ahead = null; this._looseT = 0; if (this._stop) this._stop.on = false; this._flameT = this._pushV = 0; this._flipReset(); this.steerSm = 0; this._grip = 1;
     this._crashT = 0; this._crashSum = 0; this._lastV?.set(0, 0, 0);
   }
 

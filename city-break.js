@@ -1,10 +1,10 @@
 // Buildings that give way: ground floors split into bays, rooms behind them, ragged holes, flying masonry, collapse into drivable rubble.
 // A building is one plain box until its first bay breaks; only then is its shell, room and furniture made. State depends only on the SET of broken ids.
 import * as THREE from 'three';
-import { GROUPS, rng, clamp } from './config.js?v=myaylimg';
-import { L } from './city-tex.js?v=myaylimg';
-import { Builder, freeBuf } from './city-gfx.js?v=myaylimg';
-import { LampEnv } from './city-kit.js?v=myaylimg';
+import { GROUPS, rng, clamp } from './config.js?v=myb1pwkb';
+import { L } from './city-tex.js?v=myb1pwkb';
+import { Builder, freeBuf } from './city-gfx.js?v=myb1pwkb';
+import { LampEnv } from './city-kit.js?v=myb1pwkb';
 
 const UP = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), E = new THREE.Euler(), C = new THREE.Color();
 const WALL = .35, OUT = .1, FALL = 2.6, STEP = 1 / 60;
