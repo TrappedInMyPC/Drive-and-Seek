@@ -5,29 +5,29 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { H, GRAVITY, GROUPS, DRIVERS, clamp } from './config.js?v=myb1pwkb';
-import { buildCity } from './city.js?v=myb1pwkb';
-import { buildTrack } from './track.js?v=myb1pwkb';
-import { Vehicle, STYLES } from './vehicle.js?v=myb1pwkb';
-import { teach } from './p2p-room.js?v=myb1pwkb';
-import { Net, defaultsFor } from './net.js?v=myb1pwkb';
-import { Match } from './match.js?v=myb1pwkb';
-import { UI } from './ui.js?v=myb1pwkb';
-import { Input } from './input.js?v=myb1pwkb';
-import { Audio2 } from './audio.js?v=myb1pwkb';
-import { BotDriver } from './bots.js?v=myb1pwkb';
-import { FX, ChaseCam } from './fx.js?v=myb1pwkb';
-import { Pedestrians } from './peds.js?v=myb1pwkb';
-import { LensSplat } from './lens.js?v=myb1pwkb';
-import { PoliceKit } from './police.js?v=myb1pwkb';
-import * as decalBook from './decals.js?v=myb1pwkb';
-import { setCleanDrivers } from './vehicle-drivers.js?v=myb1pwkb';
+import { H, GRAVITY, GROUPS, DRIVERS, clamp } from './config.js?v=mybkgbni';
+import { buildCity } from './city.js?v=mybkgbni';
+import { buildTrack } from './track.js?v=mybkgbni';
+import { Vehicle, STYLES } from './vehicle.js?v=mybkgbni';
+import { teach } from './p2p-room.js?v=mybkgbni';
+import { Net, defaultsFor } from './net.js?v=mybkgbni';
+import { Match } from './match.js?v=mybkgbni';
+import { UI } from './ui.js?v=mybkgbni';
+import { Input } from './input.js?v=mybkgbni';
+import { Audio2 } from './audio.js?v=mybkgbni';
+import { BotDriver } from './bots.js?v=mybkgbni';
+import { FX, ChaseCam } from './fx.js?v=mybkgbni';
+import { Pedestrians } from './peds.js?v=mybkgbni';
+import { LensSplat } from './lens.js?v=mybkgbni';
+import { PoliceKit } from './police.js?v=mybkgbni';
+import * as decalBook from './decals.js?v=mybkgbni';
+import { setCleanDrivers } from './vehicle-drivers.js?v=mybkgbni';
 
 const CITY_SEED = 7;
 const MAPS = {
   city: { name: 'City', build: buildCity, blurb: 'Alleys, tunnels, traffic and walls you can smash through. Hide, then outrun them.' },
-  fernandina: { name: 'Fernandina Beach', build: async (...a) => (await import('./fern.js?v=myb1pwkb')).buildFernandina(...a), blurb: 'Downtown on Amelia Island: Centre Street, the harbour and the old depot. City rules.' },
-  highway: { name: 'Ten Lane Highway', build: async (...a) => (await import('./hwy.js?v=myb1pwkb')).buildHighway(...a), blurb: 'Ten lanes of traffic and no end to the road. Hiders get ten seconds. Weave, blend in, take an exit, do not get caught.' },
+  fernandina: { name: 'Fernandina Beach', build: async (...a) => (await import('./fern.js?v=mybkgbni')).buildFernandina(...a), blurb: 'Downtown on Amelia Island: Centre Street, the harbour and the old depot. City rules.' },
+  highway: { name: 'Ten Lane Highway', build: async (...a) => (await import('./hwy.js?v=mybkgbni')).buildHighway(...a), blurb: 'Ten lanes of traffic and no end to the road. Hiders get ten seconds. Weave, blend in, take an exit, do not get caught.' },
   speedway: { name: 'Speedway', build: buildTrack, blurb: 'No hiding, just outrun them. One touch or too much damage and you explode. No repairs.' },
 };
 const CAMERA_NAMES = { chase: 'Close behind', far: 'Far behind', cockpit: 'Driver’s seat', hood: 'Bonnet', bumper: 'Bumper' };
@@ -37,7 +37,7 @@ const isTouch = matchMedia('(pointer: coarse)').matches;
 
 // ---------- saved preferences ----------
 const prefs = {
-  quality: isTouch ? 'low' : 'high', volume: 0.8, invertPitch: false, touchSteer: 'stick', camera: 'chase', style: 0, driver: 0, decals: '', gore: 'red', camShake: 1, camMove: 0.5, rude: true,
+  quality: isTouch ? 'low' : 'high', volume: 0.8, invertPitch: false, touchSteer: 'stick', camera: 'chase', style: 0, driver: 0, decals: '', gore: 'red', camShake: 1, camMove: 0.5, lookSpeed: 1, invertLook: false, lookReturn: false, rude: true,
 };
 try { Object.assign(prefs, JSON.parse(localStorage.getItem('hs-prefs') || '{}')); } catch { /* storage off */ }
 const savePrefs = () => { try { localStorage.setItem('hs-prefs', JSON.stringify(prefs)); } catch { /* storage off */ } };
@@ -349,6 +349,7 @@ function go(name, data) {
   paused = name === 'paused';
   ui.show(name, data);
   input.setEnabled(name === 'game');
+  if (name !== 'game') input.freeMouse();
   document.body.dataset.screen = name;
   if (ctx) frameView();
   if (name === 'game' || name === 'results' || name === 'paused') hideGarage();
@@ -426,14 +427,14 @@ onUI('driver', ({ driver }) => { prefs.driver = driver | 0; savePrefs(); net.set
 onUI('decals', ({ decals }) => { prefs.decals = String(decals || ''); savePrefs(); net.setSelf({ decals: prefs.decals }); garage?.v.setDecals?.(prefs.decals); });
 onUI('decalslot', ({ slot }) => { garageView = slot || null; turnGarage(); });
 onUI('name', ({ name }) => { net.setName(name); refreshNet(); });
-onUI('resume', () => go('game'));
+onUI('resume', () => { go('game'); input.lockMouse(); });
 onUI('pause', () => go('paused'));
 onUI('unstuck', () => unstick());
 onUI('spectate', ({ dir }) => cycleSpectate(dir || 1));
 onUI('settings', (s) => {
   const oldQ = prefs.quality;
   if (s.matchSettings) match.setSettings?.(s.matchSettings);
-  for (const k of ['quality', 'volume', 'invertPitch', 'touchSteer', 'camera', 'gore', 'camShake', 'camMove', 'rude']) if (s[k] !== undefined) prefs[k] = s[k];
+  for (const k of ['quality', 'volume', 'invertPitch', 'touchSteer', 'camera', 'gore', 'camShake', 'camMove', 'lookSpeed', 'invertLook', 'lookReturn', 'rude']) if (s[k] !== undefined) prefs[k] = s[k];
   savePrefs(); applyPrefs();
   if (prefs.quality !== oldQ) ui.toast('Graphics change applies next time you open the game', 'info');
 });
@@ -450,7 +451,7 @@ function applyPrefs() {
   audio.setVolume(prefs.volume);
   input.options.invertPitch = prefs.invertPitch;
   input.options.touchSteer = prefs.touchSteer;
-  input.setOptions({ invertPitch: prefs.invertPitch, touchSteer: prefs.touchSteer });
+  input.setOptions({ invertPitch: prefs.invertPitch, touchSteer: prefs.touchSteer, lookSpeed: prefs.lookSpeed, invertLook: prefs.invertLook, lookReturn: prefs.lookReturn });
   lens?.clear();
   if (fx) fx.gore = prefs.gore;
   const clean = prefs.rude === false;
@@ -680,7 +681,8 @@ function placeCamera(dt, pad) {
       for (const c of cars.values()) c.vehicle.hideDriver = c === subject && cam.firstPerson;
       const over = match.state.phase === 'over';   // the end of a round circles the car like a replay
       if (over !== (cam.mode === 'orbit')) cam.setMode(over ? 'orbit' : prefs.camera);
-      cam.update(dt, subject.vehicle, null, { reverse: subject.vehicle.speed < -2, back: !!pad.back && screen === 'game' });
+      cam.update(dt, subject.vehicle, input.look, { reverse: subject.vehicle.speed < -2, back: !!pad.back && screen === 'game' });
+      if (cam.cut) input.recentre(true);          // new car, respawn or new view: start from behind
       focus.copy(subject.vehicle.position);
       return subject;
     }

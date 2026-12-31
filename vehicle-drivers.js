@@ -4,8 +4,8 @@
 // on the window sill and has opinions about the car behind. Shared bad habits: wind (green), burps, raspberries and a speech bubble of #@$%!.
 // Local space: origin at the hip, +Y up, -Z forwards, about 1 unit tall.
 import * as THREE from 'three';
-import { Builder, shapeOf } from './vehicle-body.js?v=myb1pwkb';
-import { COM_H } from './vehicle-styles.js?v=myb1pwkb';
+import { Builder, shapeOf } from './vehicle-body.js?v=mybkgbni';
+import { COM_H } from './vehicle-styles.js?v=mybkgbni';
 
 const BODY = 0, HEAD = 1, ARM_L = 2, ARM_R = 3, GAG_A = 4, GAG_B = 5, LIDS = 6, MOUTH = 7, EYE_L = 8, EYE_R = 9, PUP_L = 10, PUP_R = 11, BROW_L = 12, BROW_R = 13, FART = 14, BURP = 15, SAY = 16, FORE = 17, LICK = 18, GUT = 19, N = 20;
 const brow = (s) => (s < 0 ? BROW_L : BROW_R);

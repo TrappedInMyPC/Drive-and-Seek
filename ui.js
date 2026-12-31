@@ -1,7 +1,7 @@
 // Menus and HUD. All DOM is built here inside `root`; text from other players only ever goes through textContent.
-import { DEFAULT_SETTINGS, DRIVERS, clamp } from './config.js?v=myb1pwkb';
-import { FACES } from './driver-icons.js?v=myb1pwkb'; // head and shoulders, one per driver
-import * as DECALS from './decals.js?v=myb1pwkb';
+import { DEFAULT_SETTINGS, DRIVERS, clamp } from './config.js?v=mybkgbni';
+import { FACES } from './driver-icons.js?v=mybkgbni'; // head and shoulders, one per driver
+import * as DECALS from './decals.js?v=mybkgbni';
 
 
 // ---- small DOM helpers ----
@@ -668,7 +668,10 @@ export class UI extends EventTarget {
       h('p.hint', { textContent: 'If driving feels choppy, choose Fast.' }),
       row('Touch steering', 'touchSteer', [['stick', 'Thumb stick'], ['buttons', 'Left and right']]),
       row('Camera', 'camera', [['chase', 'Close'], ['far', 'Far'], ['cockpit', 'Driver'], ['hood', 'Bonnet'], ['bumper', 'Bumper']]),
-      this._slider('Camera movement', 'cam-move', p.camMove ?? 0.5, 0, 1, 0.1, put('camMove')),
+      this._slider('Camera control speed', 'look-speed', p.lookSpeed ?? 1, 0.3, 2.5, 0.1, put('lookSpeed')),
+      this._switch('Camera returns behind the car by itself', !!p.lookReturn, put('lookReturn')),
+      this._switch('Flip camera up and down', !!p.invertLook, put('invertLook')),
+      this._slider('Automatic camera movement', 'cam-move', p.camMove ?? 0.5, 0, 1, 0.1, put('camMove')),
       this._slider('Camera shake', 'cam-shake', p.camShake ?? 1, 0, 1.5, 0.1, put('camShake')),
       row('Pedestrian hits', 'gore', [['red', 'Red splash'], ['off', 'Off']]),
       this._switch('Rude humour', p.rude !== false, put('rude')), h('p.hint', { textContent: 'Off hides rude stickers on every car, yours and other people’s.' }),
@@ -678,9 +681,9 @@ export class UI extends EventTarget {
   _help() {
     const dev = this.root.classList.contains('is-touch') ? 'touch' : this.root.classList.contains('is-pad') ? 'pad' : 'keys';
     const sets = {
-      touch: [['Steer', 'Left thumb, anywhere on the left side'], ['Drift', 'Rest a thumb between Gas and Drift to hold both'], ['Wheelie', 'At speed, hold Gas and Brake together'], ['Tilt in the air', 'The same thumb: push for front tilt, pull for back tilt'], ['Repair', 'Tap the little car. It needs 18 s between repairs']],
-      keys: [['Drive', 'W A S D or arrow keys'], ['Boost', 'Shift'], ['Drift', 'Space'], ['Wheelie', 'At speed, hold W and S together'], ['Front and back tilt', 'W and S in the air'], ['Turn and roll', 'A and D, Q and E in the air'], ['Repair', 'F, every 18 s'], ['Flip upright', 'R'], ['Horn', 'H'], ['Headlights', 'L'], ['Change camera', 'C'], ['Look behind', 'Hold B'], ['Full screen', 'Alt and Enter']],
-      pad: [['Gas and brake', 'Right and left trigger'], ['Boost', 'A or Cross'], ['Drift', 'X or Square'], ['Wheelie', 'At speed, hold both triggers'], ['Tilt in the air', 'Left stick, bumpers to roll'], ['Repair', 'Y or Triangle, every 18 s'], ['Flip upright', 'B or Circle'], ['Horn', 'Press the left stick'], ['Headlights', 'D-pad up'], ['Change camera', 'Press the right stick'], ['Look behind', 'Hold D-pad down']],
+      touch: [['Steer', 'Left thumb, anywhere on the left side'], ['Drift', 'Rest a thumb between Gas and Drift to hold both'], ['Wheelie', 'At speed, hold Gas and Brake together'], ['Tilt in the air', 'The same thumb: push for front tilt, pull for back tilt'], ['Turn the camera', 'Drag anywhere on the right. Tap twice to put it back'], ['Look behind', 'Hold the down arrow button'], ['Repair', 'Tap the little car. It needs 18 s between repairs']],
+      keys: [['Drive', 'W A S D or arrow keys'], ['Boost', 'Shift'], ['Drift', 'Space'], ['Wheelie', 'At speed, hold W and S together'], ['Front and back tilt', 'W and S in the air'], ['Turn and roll', 'A and D, Q and E in the air'], ['Repair', 'F, every 18 s'], ['Flip upright', 'R'], ['Horn', 'H'], ['Headlights', 'L'], ['Change camera', 'C'], ['Turn the camera', 'Mouse. Click the game first to hide the pointer'], ['Camera back behind the car', 'V or middle click'], ['Look behind', 'Hold right click or B'], ['Full screen', 'Alt and Enter']],
+      pad: [['Gas and brake', 'Right and left trigger'], ['Boost', 'A or Cross'], ['Drift', 'X or Square'], ['Wheelie', 'At speed, hold both triggers'], ['Tilt in the air', 'Left stick, bumpers to roll'], ['Repair', 'Y or Triangle, every 18 s'], ['Flip upright', 'B or Circle'], ['Horn', 'Press the left stick'], ['Headlights', 'D-pad up'], ['Change camera', 'Press the right stick'], ['Turn the camera', 'Right stick. D-pad left or right puts it back'], ['Look behind', 'Hold D-pad down']],
     };
     const table = h('dl.keys'), fill = k => table.replaceChildren(...sets[k].map(([a, b]) => h('div', null, h('dt', { textContent: a }), h('dd', { textContent: b })))); fill(dev);
     return this._board('How to play', { wide: true }, h('div.cols', null,

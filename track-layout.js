@@ -1,8 +1,8 @@
 // Everything solid and static on the speedway: racing surface, walls, jump ramps, pits, garage, infield, stands, navigation.
-import { L } from './city-tex.js?v=myb1pwkb';
-import { Builder, freeBuf } from './city-gfx.js?v=myb1pwkb';
-import { kit, LampEnv, decompose } from './city-kit.js?v=myb1pwkb';
-import * as T from './track-geom.js?v=myb1pwkb';
+import { L } from './city-tex.js?v=mybkgbni';
+import { Builder, freeBuf } from './city-gfx.js?v=mybkgbni';
+import { kit, LampEnv, decompose } from './city-kit.js?v=mybkgbni';
+import * as T from './track-geom.js?v=mybkgbni';
 
 const { R, LS, LAP, UI, UW, S_T1, S_BACK, S_T3, onTrack, frame, rise, headingYaw } = T, PI = Math.PI;
 const lin = (v) => { v /= 255; return Math.round(255 * (v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)); };

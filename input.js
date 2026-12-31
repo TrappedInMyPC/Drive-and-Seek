@@ -4,9 +4,9 @@
 //   throttle, steer, pitch, roll   -1..1   (pitch + = front tilt, roll + = roll right; both 0 on the ground)
 //   drift, boost, honk             held booleans
 //   repair, recover, camera, lights, pause   true for the one poll after a press
-//   back                           held: glance behind
+//   back                           held: look behind
+//   look                           {on, yaw, pitch}: the player's own camera angle, radians round the car. While `on`, nothing else turns the camera
 //   wheelie                        gas and brake held together on the ground
-// The camera is not in here: it follows the car by itself, the player only picks a view or glances behind.
 //
 // Any element inside uiRoot with data-act="repair|recover|camera|lights|pause|honk" also works as a button.
 
@@ -17,12 +17,13 @@ const KEYS = {
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
   ShiftLeft: 'boost', ShiftRight: 'boost', Space: 'drift',
   KeyQ: 'rollL', KeyE: 'rollR', KeyH: 'honk',
-  KeyF: 'repair', KeyR: 'recover', KeyC: 'camera', KeyB: 'back', KeyL: 'lights', Escape: 'pause',
+  KeyF: 'repair', KeyR: 'recover', KeyC: 'camera', KeyB: 'back', KeyV: 'recentre', KeyL: 'lights', Escape: 'pause',
 };
-const EDGE = new Set(['repair', 'recover', 'camera', 'lights', 'pause']);
+const EDGE = new Set(['recentre', 'repair', 'recover', 'camera', 'lights', 'pause']);
 const AIR_DELAY = 0.16;   // s off the ground before controls turn into tilt, so kerbs don't flip the car
 const AIR_RAMP = 0.2;     // s to blend tilt in
 const STICK_R = 50;       // px of thumb travel for full lock
+const TAKE = 14;          // px of mouse or finger travel before the camera is the player's, so a nudge does nothing
 const SLOP = 10;          // px around each pedal; between two pedals one thumb presses both
 
 const svg = (body, box = '0 0 24 24') => `<svg viewBox="${box}" aria-hidden="true">${body}</svg>`;
@@ -33,6 +34,7 @@ const ICON = {
   back: svg('<path d="M20 9C15 4 9 4 5 10M5 4v6h6"/><path d="M19 16 6 19"/>'),
   horn: svg('<path d="M4 10v4h4l7 4V6l-7 4zM18.5 9.5a4 4 0 0 1 0 5"/>'),
   recover: svg('<path d="M5 9a8 8 0 1 1-1 5M4 4v5h5"/>'),
+  rear: svg('<path d="M12 4v14M6 12l6 7 6-7"/>'),
   camera: svg('<path d="M3 7h12v10H3zM15 11l6-3v8l-6-3z"/>'),
   lights: svg('<path d="M12 5h-1a7 7 0 0 0 0 14h1zM16 7h5M16 12h5M16 17h5"/>'),
 };
@@ -41,31 +43,33 @@ const ICON = {
 const PADS = [
   ['throttle', 'Gas'], ['brake', 'Brake'], ['drift', 'Drift'], ['boost', 'Boost'],
   ['honk', 'Horn', 'horn'], ['recover', 'Flip upright', 'recover'],
-  ['camera', 'Change camera', 'camera'], ['lights', 'Headlights', 'lights'],
+  ['rear', 'Look behind', 'rear'], ['camera', 'Change camera', 'camera'], ['lights', 'Headlights', 'lights'],
   ['left', 'Steer left', 'left'], ['right', 'Steer right', 'right'],
   ['front', 'Front tilt', 'front'], ['back', 'Back tilt', 'back'],
 ];
-const ICON_ONLY = new Set(['honk', 'recover', 'camera', 'lights', 'left', 'right', 'front', 'back']);
+const ICON_ONLY = new Set(['rear', 'honk', 'recover', 'camera', 'lights', 'left', 'right', 'front', 'back']);
 
 export class Input {
   constructor(canvas, uiRoot) {
     this.canvas = canvas;
     this.root = uiRoot || document.body;
-    this.options = { touchSteer: 'stick', invertPitch: false };
+    this.options = { touchSteer: 'stick', invertPitch: false, lookSpeed: 1, invertLook: false, lookReturn: false };
     this.enabled = true;
     this.isTouch = false;
     this.lastDevice = 'keyboard'; // 'keyboard' | 'touch' | 'gamepad'
     this.keys = new Set();
     this.acts = new Map();        // pointerId -> held data-act (HUD buttons)
     this.pressed = new Set();     // edge actions waiting for the next poll
-    this.touches = new Map();     // pointerId -> {kind:'stick'|'pads', ...}
+    this.touches = new Map();     // pointerId -> {kind:'stick'|'look'|'pads', ...}
     this.held = new Set();        // pads under a finger
-    this.mouse = null;
+    this.look = { on: false, yaw: 0, pitch: 0 };
+    this.took = 0; this.idle = 9; this.tapped = 0; this.rear = false;
+    this.locked = false; this.unlocking = false;
     this.airborne = false; this.airFor = 0; this.airOn = false;
     this.padPrev = {}; this.last = 0;
     this.out = {
       throttle: 0, steer: 0, drift: false, boost: false, pitch: 0, roll: 0, repair: false, recover: false,
-      honk: false, back: false, wheelie: false, camera: false, lights: false, pause: false,
+      honk: false, back: false, wheelie: false, camera: false, lights: false, pause: false, recentre: false, look: this.look,
     };
     this.ac = new AbortController();
     this._buildTouch();
@@ -79,6 +83,8 @@ export class Input {
   setOptions(o = {}) {
     if (o.touchSteer === 'stick' || o.touchSteer === 'buttons') this.options.touchSteer = o.touchSteer;
     if (typeof o.invertPitch === 'boolean') this.options.invertPitch = o.invertPitch;
+    if (Number.isFinite(o.lookSpeed)) this.options.lookSpeed = clamp(o.lookSpeed, 0.2, 4);
+    for (const k of ['invertLook', 'lookReturn']) if (typeof o[k] === 'boolean') this.options[k] = o[k];
     if (this.layer.dataset.steer !== this.options.touchSteer) {
       this.releaseAll();
       this.layer.dataset.steer = this.options.touchSteer;
@@ -88,8 +94,21 @@ export class Input {
   setAirborne(b) { this.airborne = !!b; }
 
   releaseAll() {
-    this.keys.clear(); this.acts.clear(); this.pressed.clear(); this.touches.clear();
+    this.keys.clear(); this.acts.clear(); this.pressed.clear(); this.touches.clear(); this.rear = false;
     this._syncPads(); this._drawStick(null);
+  }
+
+  /** Give the camera back to the game. now = without easing, for a cut. */
+  recentre(now) { this.look.on = false; this.took = 0; if (now) this.look.yaw = this.look.pitch = 0; }
+  /** Hide the pointer and take endless mouse movement. Call from a click. */
+  lockMouse() {
+    if (!this._active() || this.locked || !matchMedia('(any-pointer: fine)').matches) return;
+    try { this.canvas?.requestPointerLock?.()?.catch?.(() => {}); } catch { /* not allowed here: the mouse still looks around */ }
+  }
+  freeMouse() {
+    if (!document.pointerLockElement) return;
+    this.unlocking = true;
+    try { document.exitPointerLock(); } catch { /* already free */ }
   }
 
   poll() {
@@ -116,7 +135,7 @@ export class Input {
       boost = k.has('boost') || p.has('boost');
       honk = k.has('honk') || p.has('honk') || [...this.acts.values()].includes('honk');
 
-      back = k.has('back');
+      back = k.has('back') || this.rear || p.has('rear');
       const side = (p.has('right') ? 1 : 0) - (p.has('left') ? 1 : 0);
       if (air) { roll += side; pitch += (p.has('front') ? 1 : 0) - (p.has('back') ? 1 : 0); } else steer += side;
       for (const t of this.touches.values()) {
@@ -133,8 +152,10 @@ export class Input {
         roll += bt(5) - bt(4);
         boost ||= bt(0) > 0.5; drift ||= bt(2) > 0.5; honk ||= bt(10) > 0.5; back ||= bt(13) > 0.5;
         this._padEdge(g, 3, 'repair'); this._padEdge(g, 1, 'recover'); this._padEdge(g, 11, 'camera');
-        this._padEdge(g, 12, 'lights'); this._padEdge(g, 9, 'pause');
-        if (lx || ly || g.buttons.some(b => b.pressed)) this._device('gamepad');
+        this._padEdge(g, 12, 'lights'); this._padEdge(g, 14, 'recentre'); this._padEdge(g, 15, 'recentre'); this._padEdge(g, 9, 'pause');
+        const gx = ax(2), gy = ax(3);
+        if (gx || gy) this._turn(gx * Math.abs(gx) * 3.4 * dt, gy * Math.abs(gy) * 2 * dt, 99);
+        if (lx || ly || gx || gy || g.buttons.some(b => b.pressed)) this._device('gamepad');
       }
     }
     o.wheelie = gas && stop && !air; if (o.wheelie) throttle = 1;   // both pedals: up on the back wheels
@@ -144,6 +165,10 @@ export class Input {
     o.drift = drift; o.boost = boost; o.honk = honk; o.back = back;
 
     for (const a of EDGE) o[a] = on && this.pressed.has(a);
+    const l = this.look;
+    this.idle += dt; if (this.idle > 0.25) this.took = 0;
+    if (o.recentre || (this.options.lookReturn && this.idle > 2.5 && Math.abs(o.throttle) > 0.1 && ![...this.touches.values()].some(t => t.kind === 'look'))) l.on = false;
+    if (!l.on) { const e = Math.exp(-7 * dt); l.yaw *= e; l.pitch *= e; }
     this.pressed.clear();
     return o;
   }
@@ -152,6 +177,17 @@ export class Input {
 
   // ---- internals ----
   _active() { const s = this.root.dataset?.screen; return this.enabled && (!s || s === 'game'); }
+
+  /** Turn the camera by this many radians. px = how far the hand moved, to tell a nudge from a decision. */
+  _turn(yaw, pitch, px) {
+    const l = this.look;
+    if (this.out.back) return;                    // the view behind is fixed
+    this.idle = 0;
+    if (!l.on) { this.took += px; if (this.took < TAKE) return; l.on = true; }
+    const s = this.options.lookSpeed || 1;
+    l.yaw = Math.atan2(Math.sin(l.yaw + yaw * s), Math.cos(l.yaw + yaw * s));
+    l.pitch = clamp(l.pitch - pitch * s * (this.options.invertLook ? -1 : 1), -1, 0.7);
+  }
 
   _device(d) {
     if (this.lastDevice === d && this._deviceSet) return;
@@ -184,6 +220,26 @@ export class Input {
     addEventListener('pagehide', drop, opt);
     document.addEventListener('visibilitychange', () => { if (document.hidden) drop(); }, opt);
     addEventListener('pointerdown', e => { if (e.pointerType === 'touch') this._device('touch'); }, { ...opt, capture: true });
+
+    // the mouse turns the camera; a click hides the pointer so it can turn without end, Esc brings it back
+    this.canvas?.addEventListener('click', e => { if (e.pointerType !== 'touch') this.lockMouse(); }, opt);
+    addEventListener('mousemove', e => {
+      if (!this._active() || this.isTouch) return;
+      const mx = clamp(e.movementX || 0, -220, 220), my = clamp(e.movementY || 0, -220, 220);
+      if (mx || my) this._turn(mx * 0.0024, my * 0.0024, Math.hypot(mx, my));
+    }, opt);
+    addEventListener('mousedown', e => {
+      if (!this._active()) return;
+      if (e.button === 2) this.rear = true;
+      if (e.button === 1) { this.pressed.add('recentre'); e.preventDefault(); }
+    }, opt);
+    addEventListener('mouseup', e => { if (e.button === 2) this.rear = false; }, opt);
+    addEventListener('contextmenu', e => { if (this._active()) e.preventDefault(); }, opt);
+    document.addEventListener('pointerlockchange', () => {
+      const now = !!document.pointerLockElement;
+      if (!now && this.locked && !this.unlocking && this._active()) this.pressed.add('pause'); // Esc is swallowed by the browser while locked
+      this.locked = now; this.unlocking = false;
+    }, opt);
 
     // HUD buttons, wherever ui.js puts them
     this.root.addEventListener('pointerdown', e => {
@@ -251,6 +307,8 @@ export class Input {
     if (hit.length) t = { kind: 'pads', on: hit };
     else if (this.options.touchSteer === 'stick' && x < innerWidth * 0.46 && ![...this.touches.values()].some(v => v.kind === 'stick')) {
       t = { kind: 'stick', ox: x, oy: y, x: 0, y: 0 };
+    } else if (![...this.touches.values()].some(v => v.kind === 'look')) {
+      t = { kind: 'look', x, y, far: 0, at: performance.now() };
     } else t = { kind: 'pads', on: [] };
     this.touches.set(e.pointerId, t);
     if (t.kind === 'pads') {
@@ -262,6 +320,12 @@ export class Input {
   _touchMove(e) {
     const t = this.touches.get(e.pointerId);
     if (!t) return;
+    if (t.kind === 'look') {
+      const mx = e.clientX - t.x, my = e.clientY - t.y, d = Math.hypot(mx, my);
+      t.x = e.clientX; t.y = e.clientY; t.far += d;
+      this._turn(mx * 0.0075, my * 0.006, d);
+      return;
+    }
     const dx = e.clientX - t.ox, dy = e.clientY - t.oy;
     if (t.kind === 'stick') {
       // the base follows a thumb that wanders past the rim, so steering back responds at once
@@ -277,7 +341,11 @@ export class Input {
   _touchEnd(e) {
     const t = this.touches.get(e.pointerId);
     this.touches.delete(e.pointerId);
-    if (t.kind === 'stick') this._drawStick(null);
+    if (t.kind === 'look') { // two quick taps: back behind the car
+      const now = performance.now(), tap = t.far < 12 && now - t.at < 260;
+      if (tap && now - this.tapped < 380) this.pressed.add('recentre');
+      this.tapped = tap ? now : 0;
+    } else if (t.kind === 'stick') this._drawStick(null);
     else this._syncPads();
   }
   _syncPads() {

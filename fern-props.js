@@ -1,9 +1,9 @@
 // Loose and breakable street furniture of Fernandina Beach: double lantern lamps, benches, parked cars that can be shunted, market stalls, dock clutter.
 import * as THREE from 'three';
-import { GROUPS } from './config.js?v=myb1pwkb';
-import { L } from './city-tex.js?v=myb1pwkb';
-import { Builder, freeBuf } from './city-gfx.js?v=myb1pwkb';
-import { makeBlocker } from './city-props.js?v=myb1pwkb';
+import { GROUPS } from './config.js?v=mybkgbni';
+import { L } from './city-tex.js?v=mybkgbni';
+import { Builder, freeBuf } from './city-gfx.js?v=mybkgbni';
+import { makeBlocker } from './city-props.js?v=mybkgbni';
 
 const V = new THREE.Vector3(), V2 = new THREE.Vector3(), Q = new THREE.Quaternion(), M = new THREE.Matrix4(), ONE = new THREE.Vector3(1, 1, 1);
 const m = (t, o) => ({ L: L.metal, t, skip: '', ...o }), w = (t, o) => ({ L: L.wood, t, skip: '', ...o }), p = (t, o) => ({ L: L.paint, t, skip: '', ...o }), pl = (t, o) => ({ L: L.plaster, t, skip: '', ...o }), IR = 0x26312d;

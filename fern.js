@@ -1,18 +1,18 @@
 // Fernandina Beach, Florida: the historic downtown from the marina to 8th Street, condensed. Same returned interface as city.js; city rules apply.
 // Street layout (c) OpenStreetMap contributors. What is certain and what is guessed about the buildings is listed at the top of fern-layout.js.
 import * as THREE from 'three';
-import { rng, clamp } from './config.js?v=myb1pwkb';
-import { makeTextures, L } from './city-tex.js?v=myb1pwkb';
-import { Builder, freeBuf, bakeMap, makeMaterial } from './city-gfx.js?v=myb1pwkb';
-import { Breaks } from './city-break.js?v=myb1pwkb';
-import { warmFog } from './track-gfx.js?v=myb1pwkb';
-import { layout } from './fern-layout.js?v=myb1pwkb';
-import { FernBuilder } from './fern-kit.js?v=myb1pwkb';
-import { makeSigns, makeSky, makeSteam, dry } from './fern-gfx.js?v=myb1pwkb';
-import { floorIndex, buildGraph, makeWalks } from './fern-nav.js?v=myb1pwkb';
-import { Hazards, crossingPosts, gates } from './fern-hazards.js?v=myb1pwkb';
-import { FernProps } from './fern-props.js?v=myb1pwkb';
-import * as M from './fern-map.js?v=myb1pwkb';
+import { rng, clamp } from './config.js?v=mybkgbni';
+import { makeTextures, L } from './city-tex.js?v=mybkgbni';
+import { Builder, freeBuf, bakeMap, makeMaterial } from './city-gfx.js?v=mybkgbni';
+import { Breaks } from './city-break.js?v=mybkgbni';
+import { warmFog } from './track-gfx.js?v=mybkgbni';
+import { layout } from './fern-layout.js?v=mybkgbni';
+import { FernBuilder } from './fern-kit.js?v=mybkgbni';
+import { makeSigns, makeSky, makeSteam, dry } from './fern-gfx.js?v=mybkgbni';
+import { floorIndex, buildGraph, makeWalks } from './fern-nav.js?v=mybkgbni';
+import { Hazards, crossingPosts, gates } from './fern-hazards.js?v=mybkgbni';
+import { FernProps } from './fern-props.js?v=mybkgbni';
+import * as M from './fern-map.js?v=mybkgbni';
 
 const tick = () => new Promise((r) => setTimeout(r)), PI = Math.PI;
 const lin = (h, k = 1) => [h >> 16 & 255, h >> 8 & 255, h & 255].map((v) => Math.min(255, (v / 255) ** 2.2 * 255 * k));
