@@ -11,8 +11,8 @@
 //
 // On the speedway every round is played as mode 'blowout': no hiding time, and a blue car that is
 // touched by a red one or wrecked blows up and comes back red in the garage.
-import { cleanSettings, botIndex, MAX_BOTS } from './net.js?v=myau8ht3';
-import { DEFAULT_SETTINGS, CAR_COUNT, DRIVERS } from './config.js?v=myau8ht3';
+import { cleanSettings, botIndex, MAX_BOTS } from './net.js?v=myaveyj1';
+import { DEFAULT_SETTINGS, CAR_COUNT, DRIVERS } from './config.js?v=myaveyj1';
 
 export const PHASES = ['lobby', 'hide', 'seek', 'over'];
 export const TAG_RANGE = 9;
@@ -400,7 +400,7 @@ export class Match extends EventTarget {
     const keys = [...l.players.keys()].map(keyOf);
     for (let i = 0; i < Math.min(s.bots, MAX_BOTS); i++) keys.push(`~${i}`);
     const total = keys.length;
-    let reds = s.seekers || Math.max(1, Math.floor(total / 4));
+    let reds = s.seekers || Math.max(total > 4 ? 2 : 1, Math.floor(total / 4));
     reds = Math.min(Math.max(reds, total - places), total - 1); // hider spawns are limited
     // Whoever has sought least goes first; ties are drawn by lot.
     const order = shuffle([...keys]).sort((a, b) => (old.get(a)?.seeks ?? 0) - (old.get(b)?.seeks ?? 0));

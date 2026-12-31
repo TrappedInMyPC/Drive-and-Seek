@@ -5,28 +5,29 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { H, GRAVITY, GROUPS, DRIVERS, clamp } from './config.js?v=myau8ht3';
-import { buildCity } from './city.js?v=myau8ht3';
-import { buildTrack } from './track.js?v=myau8ht3';
-import { Vehicle, STYLES } from './vehicle.js?v=myau8ht3';
-import { teach } from './p2p-room.js?v=myau8ht3';
-import { Net, defaultsFor } from './net.js?v=myau8ht3';
-import { Match } from './match.js?v=myau8ht3';
-import { UI } from './ui.js?v=myau8ht3';
-import { Input } from './input.js?v=myau8ht3';
-import { Audio2 } from './audio.js?v=myau8ht3';
-import { BotDriver } from './bots.js?v=myau8ht3';
-import { FX, ChaseCam } from './fx.js?v=myau8ht3';
-import { Pedestrians } from './peds.js?v=myau8ht3';
-import { LensSplat } from './lens.js?v=myau8ht3';
-import * as decalBook from './decals.js?v=myau8ht3';
-import { setCleanDrivers } from './vehicle-drivers.js?v=myau8ht3';
+import { H, GRAVITY, GROUPS, DRIVERS, clamp } from './config.js?v=myaveyj1';
+import { buildCity } from './city.js?v=myaveyj1';
+import { buildTrack } from './track.js?v=myaveyj1';
+import { Vehicle, STYLES } from './vehicle.js?v=myaveyj1';
+import { teach } from './p2p-room.js?v=myaveyj1';
+import { Net, defaultsFor } from './net.js?v=myaveyj1';
+import { Match } from './match.js?v=myaveyj1';
+import { UI } from './ui.js?v=myaveyj1';
+import { Input } from './input.js?v=myaveyj1';
+import { Audio2 } from './audio.js?v=myaveyj1';
+import { BotDriver } from './bots.js?v=myaveyj1';
+import { FX, ChaseCam } from './fx.js?v=myaveyj1';
+import { Pedestrians } from './peds.js?v=myaveyj1';
+import { LensSplat } from './lens.js?v=myaveyj1';
+import { PoliceKit } from './police.js?v=myaveyj1';
+import * as decalBook from './decals.js?v=myaveyj1';
+import { setCleanDrivers } from './vehicle-drivers.js?v=myaveyj1';
 
 const CITY_SEED = 7;
 const MAPS = {
   city: { name: 'City', build: buildCity, blurb: 'Alleys, tunnels, traffic and walls you can smash through. Hide, then outrun them.' },
-  fernandina: { name: 'Fernandina Beach', build: async (...a) => (await import('./fern.js?v=myau8ht3')).buildFernandina(...a), blurb: 'Downtown on Amelia Island: Centre Street, the harbour and the old depot. City rules.' },
-  highway: { name: 'Ten Lane Highway', build: async (...a) => (await import('./hwy.js?v=myau8ht3')).buildHighway(...a), blurb: 'Ten lanes of traffic and no end to the road. Hiders get ten seconds. Weave, blend in, take an exit, do not get caught.' },
+  fernandina: { name: 'Fernandina Beach', build: async (...a) => (await import('./fern.js?v=myaveyj1')).buildFernandina(...a), blurb: 'Downtown on Amelia Island: Centre Street, the harbour and the old depot. City rules.' },
+  highway: { name: 'Ten Lane Highway', build: async (...a) => (await import('./hwy.js?v=myaveyj1')).buildHighway(...a), blurb: 'Ten lanes of traffic and no end to the road. Hiders get ten seconds. Weave, blend in, take an exit, do not get caught.' },
   speedway: { name: 'Speedway', build: buildTrack, blurb: 'No hiding, just outrun them. One touch or too much damage and you explode. No repairs.' },
 };
 const CAMERA_NAMES = { chase: 'Close behind', far: 'Far behind', cockpit: 'Driver’s seat', hood: 'Bonnet', bumper: 'Bumper' };
@@ -121,6 +122,11 @@ function spawnFor(row, i) {
   return list[(row.spawn ?? i) % list.length];
 }
 
+// On the highway the hunters are the law: light bar on the roof, siren once the chase is on.
+function police(car, on) {
+  if (on === !!car.police) return;
+  if (on) { if (car.vehicle.mesh) car.police = new PoliceKit(car.vehicle); } else { car.police.dispose(); car.police = null; car.vehicle.siren = false; }
+}
 const decalsOf = (row) => (row.isBot ? decalBook.packDecals(decalBook.randomDecals(strHash(row.id + row.style))) : row.decals || '');
 const strHash = (s) => [...String(s)].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0, 7);
 function addCar(row, i) {
@@ -182,6 +188,7 @@ function removeCar(id) {
   const car = cars.get(id);
   if (!car) return;
   fx.removeVehicle(car.vehicle);
+  car.police?.dispose();
   car.vehicle.dispose();
   cars.delete(id);
 }
@@ -208,12 +215,14 @@ function syncRoster() {
     if (!car) car = addCar(row, i);
     const team = row.team === 'red' ? 'red' : row.team === 'blue' ? 'blue' : 'grey';
     if (car.boom) return; // turns red when it leaves the garage again
-    car.vehicle.mortal = car.vehicle.repairLocked = onSpeedway();
+    car.vehicle.mortal = onSpeedway();
+    car.vehicle.repairLocked = onSpeedway() || (mapId === 'highway' && team !== 'red');   // out there only the hunters may patch themselves up
     car.vehicle.gearing = mapId === 'highway' ? (team === 'red' ? 1.24 : 1.2) : 1;   // tall gears for the open road, a touch taller for the hunters
-    car.vehicle.durability = onSpeedway() && car.isBot ? 1.8 : 1; // bots bump into more things than people do
+    car.vehicle.durability = onSpeedway() ? (car.isBot ? 1.8 : 1) : mapId === 'highway' ? (car.isBot ? 0.9 : 0.6) : 1; // bots bump into more things than people do
     const art = decalsOf(row);
     if (car.art !== art) { car.art = art; car.vehicle.setDecals?.(art); }
     if (car.team !== team) { car.team = team; car.vehicle.setTeam(team); }
+    police(car, mapId === 'highway' && team === 'red' && row.alive !== false);
     if (car.driver) car.driver.role = team === 'red' ? 'seeker' : 'hider';
     const ghost = row.alive === false;
     if (car.ghost !== ghost) { car.ghost = ghost; car.vehicle.setGhost(ghost); }
@@ -626,7 +635,8 @@ function frame(now) {
   finishBooms(now);
   sendState(now);
 
-  const subject = placeCamera(dt, pad);
+  const subject = placeCamera(dt, pad), chase = match.state.phase === 'seek';
+  for (const c of cars.values()) { c.vehicle.siren = !!c.police && chase && !c.vehicle.wrecked && !freeze; c.police?.update(freeze ? 0 : dt, ctx.camera); }
   city.update(dt, focus);
   fx.update(dt, ctx.camera);
   peds?.update(dt, ctx.camera, clock);

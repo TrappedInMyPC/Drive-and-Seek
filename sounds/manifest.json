@@ -223,7 +223,9 @@
   "collapse_house": "collapse_house.mp3",
   "rubble": "rubble.mp3",
   "glass_break_1": "glass_break_1.mp3",
-  "glass_break_2": "glass_break_2.mp3"
+  "glass_break_2": "glass_break_2.mp3",
+  "siren_wail": "siren_wail.mp3",
+  "siren_yelp": "siren_yelp.mp3"
  },
  "credits": [
   {
@@ -531,6 +533,18 @@
    "by": "kyles",
    "licence": "CC0",
    "url": "https://freesound.org/people/kyles/sounds/452666/"
+  },
+  {
+   "title": "police.wav (American police siren, wail), via ESC-50",
+   "by": "guitarguy1985",
+   "licence": "CC0",
+   "url": "https://freesound.org/people/guitarguy1985/sounds/70936/"
+  },
+  {
+   "title": "police3.wav (American police siren, yelp), via ESC-50",
+   "by": "guitarguy1985",
+   "licence": "CC0",
+   "url": "https://freesound.org/people/guitarguy1985/sounds/70939/"
   }
  ]
 }

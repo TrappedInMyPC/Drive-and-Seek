@@ -1,8 +1,8 @@
 // Things in the city that move by themselves. Every pose is a pure function of the shared clock.
 import * as THREE from 'three';
-import { GROUPS, clamp, H as STEP } from './config.js?v=myau8ht3';
-import { Builder, freeBuf } from './city-gfx.js?v=myau8ht3';
-import { BALL } from './city-east.js?v=myau8ht3';
+import { GROUPS, clamp, H as STEP } from './config.js?v=myaveyj1';
+import { Builder, freeBuf } from './city-gfx.js?v=myaveyj1';
+import { BALL } from './city-east.js?v=myaveyj1';
 
 const T0 = new THREE.Vector3(), M = new THREE.Matrix4(), ONE = new THREE.Vector3(1, 1, 1), Y = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0), Q0 = new THREE.Quaternion(), Q1 = new THREE.Quaternion();
 const mod = (a, n) => ((a % n) + n) % n, ss = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };

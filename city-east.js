@@ -1,6 +1,6 @@
 // The outer districts: rail yard, stadium, demolition zone, harbour with ferry, dry dock and sheds.
-import { L } from './city-tex.js?v=myau8ht3';
-import { LampEnv, CONT } from './city-kit.js?v=myau8ht3';
+import { L } from './city-tex.js?v=myaveyj1';
+import { LampEnv, CONT } from './city-kit.js?v=myaveyj1';
 
 const PI = Math.PI, E = -PI / 2, W = PI / 2, N = 0, S = PI;
 export const BALL = { x: 230, y: 14.6, z: 126, len: 13, r: 1.3, amp: .84, w: 1.02 };

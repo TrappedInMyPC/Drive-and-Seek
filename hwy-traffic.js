@@ -4,10 +4,10 @@
 //   shapes   every model at every distance lives in one data texture, so all the traffic takes a handful of draw calls
 //   Traffic  bodies, dodging, crashes, near misses, drawing
 import * as THREE from 'three';
-import { rng, clamp, TEAM_COLOR } from './config.js?v=myau8ht3';
-import { STYLES, COM_H } from './vehicle-styles.js?v=myau8ht3';
-import { Builder, M, shapeOf, buildBody } from './vehicle-body.js?v=myau8ht3';
-import { buildWheel } from './vehicle-wheels.js?v=myau8ht3';
+import { rng, clamp, TEAM_COLOR } from './config.js?v=myaveyj1';
+import { STYLES, COM_H } from './vehicle-styles.js?v=myaveyj1';
+import { Builder, M, shapeOf, buildBody } from './vehicle-body.js?v=myaveyj1';
+import { buildWheel } from './vehicle-wheels.js?v=myaveyj1';
 
 const ss = (t) => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); }, dss = (t) => (t <= 0 || t >= 1 ? 0 : 6 * t * (1 - t));
 const hash = (a, b, c = 0) => { let h = Math.imul(a + 1013, 374761393) ^ Math.imul(b + 77, 668265263) ^ Math.imul(c + 5, 1274126177); h = Math.imul(h ^ (h >>> 13), 1103515245); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -296,7 +296,7 @@ class Pull {
 const G_DRIVEN = ((4 << 16) | 2 | 32) >>> 0, G_CALM = ((4 << 16) | 2) >>> 0, G_WRECK = (((4 | 32) << 16) | 1 | 2 | 4 | 32) >>> 0, G_SPENT = ((4 << 16) | 1 | 2 | 4) >>> 0, G_FADE = ((16 << 16) | 1) >>> 0, G_SOLID = ((1 << 16) | 0xffff) >>> 0;   // member PROP: cars and wheels meet it, the camera and the line of sight do not. 32 marks a wreck: vehicles still driving never touch each other, only wrecks
 const ON = 0, SHAKEN = 1, WRECK = 2, FADE = 3, GONE = 4;
 const NEAR = 58, FAR = 78, SEE = 330;           // metres along the road: gets a body, loses it, is watched at all
-const WRECK_AT = 4.2;                           // speed change in m/s that ends a vehicle's working day
+const WRECK_AT = 4.6;                           // speed change in m/s that ends a vehicle's working day
 const LANE = 3.7;
 const V3 = () => new THREE.Vector3(), _x = V3(), _y = V3(), _z = V3(), _p = V3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), ZERO = { x: 0, y: 0, z: 0 }, PARK = { x: 0, y: -900, z: 0 };
 
@@ -340,9 +340,9 @@ export class Traffic {
     } else if (kd.id === 'dropback') {
       const [p, q] = RAMP.dropback, z0 = f + 2.9; cub(-h, .3, f, h, 3.3, f + 2.35); cub(-h, .35, f + 2.3, h, .75, q[0]); cub(-h, .75, z0, -h + .1, 3.8, q[0]); cub(h - .1, .75, z0, h, 3.8, q[0]); cub(-h, 3.68, z0, h, 3.8, q[0]); cub(-h, .75, z0, h, 3.8, z0 + .12); hull([-h, p[1], p[0], h, p[1], p[0], -h, q[1], q[0], h, q[1], q[0], -h, .01, p[0], h, .01, p[0], -h, q[1] - .4, q[0], h, q[1] - .4, q[0]]);
     } else cub(-h, .3, f, h, kd.H, r);
-    const d = kd.solid ? RAPIER.RigidBodyDesc.kinematicPositionBased() : RAPIER.RigidBodyDesc.dynamic(); const c = clamp(kd.H * .36, .42, 1.2), m = kd.mass;
+    const d = kd.solid ? RAPIER.RigidBodyDesc.kinematicPositionBased() : RAPIER.RigidBodyDesc.dynamic(); const c = clamp(kd.H * .36, .42, 1.2), m = kd.mass * (kd.car ? 1.75 : 1.2);   // laden family cars: hitting one has to hurt
     if (!kd.solid) d.setAdditionalMassProperties(m, { x: 0, y: c, z: 0 }, { x: m / 12 * (kd.L ** 2 + kd.H ** 2) * .8, y: m / 12 * (kd.L ** 2 + kd.W ** 2) * .8, z: m / 12 * (kd.W ** 2 + kd.H ** 2) * 1.1 }, { x: 0, y: 0, z: 0, w: 1 }).setGravityScale(0).setAngularDamping(.25).setCanSleep(false);
-    const body = physics.createRigidBody(d), list = cols.map((x) => { x.setFriction(kd.solid ? .9 : .42).setRestitution(kd.solid ? .02 : .12).setCollisionGroups(kd.solid ? G_SOLID : G_DRIVEN); if (!kd.solid) x.setDensity(0).setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min); return physics.createCollider(x, body); });
+    const body = physics.createRigidBody(d), list = cols.map((x) => { x.setFriction(kd.solid ? .9 : .42).setRestitution(.02).setCollisionGroups(kd.solid ? G_SOLID : G_DRIVEN); if (!kd.solid) x.setDensity(0).setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min); return physics.createCollider(x, body); });
     return { body, list, kd, key, solid: !!kd.solid, com: c, fresh: true, p: V3(), v: V3(), q: new THREE.Quaternion(), p0: V3(), q0: new THREE.Quaternion(), g: kd.solid ? G_SOLID : G_DRIVEN };
   }
   _give(i) { if (this.body[i]) return this.body[i]; const b = this._make(i); b.fresh = true; b.i = i; this.body[i] = b; this.stats.bodies++; return b; }
@@ -452,12 +452,12 @@ export class Traffic {
   }
 
   _crash(i, b, v, dx, dy, dz, hit) {
-    const R = this.road, P = this.plan, B = b.body, kd = b.kd, seed = (n) => hash(i, this.stats.crashes, n) - .5; this.st[i] = WRECK; this.crash.add(i); this.stats.crashes++; this._groups(b, G_WRECK); B.setGravityScale(1, true);
+    const R = this.road, P = this.plan, B = b.body, kd = b.kd, seed = (n) => hash(i, this.stats.crashes, n) - .5; this.st[i] = WRECK; this.crash.add(i); this.stats.crashes++; this._groups(b, G_WRECK); B.setGravityScale(1.3, true);
     const d = Math.hypot(dx, dz) || 1, f = _z.set(0, 0, -1).applyQuaternion(b.q), r = _x.set(1, 0, 0).applyQuaternion(b.q), ax = (dx * r.x + dz * r.z) / d, az = -(dx * f.x + dz * f.z) / d; // push direction in its own axes
     const k = Math.min(1 / Math.max(Math.abs(ax) / (kd.W / 2), Math.abs(az) / (kd.L / 2), .01), 9), lp = [-ax * k, .62, -az * k]; const e = clamp(hit / 14, .2, 1.2), light = Math.min(1, 1500 / kd.mass);
     // thrown about: a spin to the side it was not hit square on, a hop, and a roll when it goes sideways
-    const w = B.angvel(), side = Math.sign(w.y || seed(1)) || 1, yaw = (1.1 + 2.6 * e + seed(2)) * side * light, roll = (Math.abs(ax) * 2.4 + e * 1.5 * Math.max(0, seed(3) + .3)) * light * -Math.sign(ax || seed(4)), flip = e > .55 && seed(7) > -.12, hop = (1.4 + 3.6 * e * (1 + seed(5)) + (flip ? 1.8 : 0)) * light;
-    B.setLinvel({ x: v.x, y: Math.min(7.5, Math.max(v.y, 0) + hop), z: v.z }, true); const tumble = flip ? (4.5 + 3 * e) * Math.sign(seed(9) || 1) * light : 0; B.setAngvel({ x: w.x + f.x * (roll + tumble) + r.x * e * -1.1 * light * az, y: clamp(w.y + yaw, -5.5, 5.5), z: w.z + f.z * (roll + tumble) + r.z * e * -1.1 * light * az }, true);
+    const w = B.angvel(), side = Math.sign(w.y || seed(1)) || 1, yaw = (.5 + 1.7 * e + seed(2) * .8) * side * light, big = clamp((hit - 13) / 9, 0, 1), roll = (Math.abs(ax) * (.5 + 2 * big) + big * Math.max(0, seed(3) + .3)) * light * -Math.sign(ax || seed(4)), flip = big > .35 && seed(7) > .05, hop = (.25 + 2.4 * big + (flip ? 2.2 : 0)) * light;   // weight: most cars stay on their wheels and slide, only a huge hit gets one off the ground
+    B.setLinvel({ x: v.x, y: Math.min(6, Math.max(v.y, 0) * .5 + hop), z: v.z }, true); const tumble = flip ? (4.5 + 3 * e) * Math.sign(seed(9) || 1) * light : 0; B.setAngvel({ x: w.x + f.x * (roll + tumble) + r.x * e * -.35 * light * az, y: clamp(w.y + yaw, -5.5, 5.5), z: w.z + f.z * (roll + tumble) + r.z * e * -.35 * light * az }, true);
     const o = R.locate(b.p.x, b.p.z, this.sNow[i]); this.wr.set(i, { t: 0, calm: 0, fade: 1, s: o.s, u: o.u, vs: P.v[i], vu: 0, dir: o.u + seed(6) * 3 >= 0 ? 1 : -1, dent: [lp[0], lp[1], lp[2], clamp(hit * .035, .12, .62)], pv: V3().set(v.x, v.y, v.z), off: -1, again: 0 }); b.v.set(v.x, v.y, v.z);
     const c = _p.set(lp[0], lp[1], lp[2]).applyQuaternion(b.q).add(b.p), point = [c.x, c.y, c.z]; if (kd.car && hit > 8 && this.visual) { const wn = (hash(i, this.stats.crashes, 8) * 4) | 0, S = STYLES[kd.style]; this.wr.get(i).off = wn; const p = V3().set((wn & 1 ? 1 : -1) * S.track / 2, S.r, wn < 2 ? S.zf : S.zf + S.wb).applyQuaternion(b.q).add(b.p); this.wheelsOff.push({ p, v: V3().set(v.x * .9 + r.x * (wn & 1 ? 4 : -4), 4.5 + 3 * e, v.z * .9 + r.z * (wn & 1 ? 4 : -4)), a: 0, t: 0, style: kd.style, q: b.q.clone(), s: o.s }); }
     this._emit(this._cr, { point, power: clamp(hit / 15, .2, 1), pos: point, vehicle: i, mass: kd.mass });

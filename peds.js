@@ -6,7 +6,7 @@
 // (planted feet by two-bone IK) and handed to the vertex shader in a small float texture.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { GROUPS, clamp, lerp, rng } from './config.js?v=myau8ht3';
+import { GROUPS, clamp, lerp, rng } from './config.js?v=myaveyj1';
 
 const COUNT = { low: 24, med: 40, high: 60 };
 const BODIES = { low: 6, med: 10, high: 14 };

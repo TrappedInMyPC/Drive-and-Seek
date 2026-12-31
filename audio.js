@@ -72,6 +72,7 @@ export class Audio2 {
     } catch { return; } // the synthesised sounds carry on
     this._engine(this.first, true);
     const s = this.manifest.shared || {};
+    for (const k of ['siren_wail', 'siren_yelp']) if (s[k]) this._file(s[k], { loop: true, cycle: 0.35 });
     for (const k of ['skid', 'crash_light_1', 'crash_heavy', 'horn_hold', 'horn_big', 'road', 'crash_light_2', 'crash_glass', 'smash_brick_1', 'smash_wood', 'explosion_1', 'explosion_2', 'scrape', 'glass_break_1', 'smash_brick_2', 'rubble', 'collapse', 'collapse_house', 'glass_break_2']) {
       if (s[k]) this._file(s[k], ['skid', 'horn_hold', 'horn_big', 'road'].includes(k) ? { loop: true, cycle: 0.12 } : { start: k === 'collapse' || k === 'collapse_house' || k === 'rubble' ? 0.12 : 0.4 });
     }
@@ -176,6 +177,10 @@ export class Audio2 {
       const g = this._gain(0, pan), f = this._filter('lowpass', 5200, 0.5, g);
       return { pan, g, f, src: null, v: null, until: 0 };
     });
+    this.sirens = Array.from({ length: 3 }, () => {
+      const pan = this._panner(20, 1.15, this.master), g = this._gain(0, pan), f = this._filter('lowpass', 6000, 0.5, g);
+      return { pan, g, f, wail: this._gain(1, f), yelp: this._gain(0, f), src: null, v: null, until: 0, vr: 0, last: 0 };
+    });
     this.road = this._gain(0, this.master); this.roadSrc = null;
     // wind and the far city
     this.wind = this._gain(0, this.master); this.windF = this._filter('bandpass', 500, 0.5, this.wind); this._loop(this.noise, this.windF);
@@ -241,6 +246,7 @@ export class Audio2 {
       this._to(h.g.gain, rec ? rec.gain * 0.75 : 0.3, 0.012);
     }
 
+    this._sirens(cars, me, ear, now, dt);
     this._hazards([...(Array.isArray(hazards) ? hazards : []), ...(Array.isArray(spots) ? spots : [])], ear, now);
 
     const sp = Math.abs(num(me?.speed)), air = num(me?.airTime) > 0.25;
@@ -259,6 +265,33 @@ export class Audio2 {
       }
       const k = clamp(1 - best / reach, 0, 1);
       if (k > 0 && now >= this.beatAt) { this.beatAt = now + 1.05 - k * 0.6; this._beat(0.25 + k * 0.5); }
+    }
+  }
+
+  // Police sirens, from recordings of a real one: the slow wail, and the quick yelp while boosting. Pitch bends with the
+  // speed at which the car nears or leaves the listener, and distance takes the edge off.
+  _sirens(cars, me, ear, now, dt) {
+    const W = this._shared('siren_wail'), Y = this._shared('siren_yelp');
+    const at = (v) => (v === me ? 0 : Math.hypot(v.position.x - ear.x, v.position.y - ear.y, v.position.z - ear.z));
+    const want = ear && W && Y ? cars.filter(v => v?.siren && xyz(v.position)).map(v => [at(v), v]).filter(a => a[0] < 420).sort((a, b) => a[0] - b[0]).slice(0, this.sirens.length).map(a => a[1]) : [];
+    for (const s of this.sirens) {
+      if (s.v && !want.includes(s.v)) { this._to(s.g.gain, 0, 0.12); s.v = null; s.until = now + 0.7; }
+      if (!s.v && s.src && now > s.until) { s.src.forEach(o => { o.stop(); o.disconnect(); }); s.src = null; }
+    }
+    for (const v of want) {
+      let s = this.sirens.find(o => o.v === v);
+      if (!s) {
+        s = this.sirens.find(o => !o.v && o.until < now); if (!s) continue;
+        s.v = v; s.vr = 0; s.last = at(v); s.src ||= [this._loop(W.buf, s.wail), this._loop(Y.buf, s.yelp)];
+        this._place(s.pan, v.position.x, v.position.y, v.position.z, 0.001);
+      }
+      const d = at(v), raw = dt > 0 ? clamp((d - s.last) / dt, -90, 90) : 0; s.last = d; s.vr += (raw - s.vr) * Math.min(1, dt * 6);
+      const own = v === me, bend = own ? 1 : 340 / (340 + s.vr);
+      for (const o of s.src) this._to(o.playbackRate, bend * (1 + ((num(v.style) % 5) - 2) * 0.012), 0.05); // no two units sound quite the same
+      this._to(s.wail.gain, v.boosting ? 0 : W.gain, 0.03); this._to(s.yelp.gain, v.boosting ? Y.gain : 0, 0.03);
+      this._to(s.f.frequency, own ? 3200 : 1400 + 6500 * Math.exp(-d / 110), 0.1);
+      this._place(s.pan, v.position.x, v.position.y, v.position.z);
+      this._to(s.g.gain, own ? 0.28 : 2.1, 0.15);        // your own is there, but never in the way of the engine
     }
   }
 

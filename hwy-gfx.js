@@ -1,10 +1,10 @@
 // Ten Lane Highway: chunked builder, road surface with its paint, signs, dusk sky, lamps and the traffic across the median.
 import * as THREE from 'three';
-import { rng } from './config.js?v=myau8ht3';
-import { L } from './city-tex.js?v=myau8ht3';
-import { Builder, freeBuf } from './city-gfx.js?v=myau8ht3';
-import { warmFog } from './track-gfx.js?v=myau8ht3';
-import * as M from './hwy-map.js?v=myau8ht3';
+import { rng } from './config.js?v=myaveyj1';
+import { L } from './city-tex.js?v=myaveyj1';
+import { Builder, freeBuf } from './city-gfx.js?v=myaveyj1';
+import { warmFog } from './track-gfx.js?v=myaveyj1';
+import * as M from './hwy-map.js?v=myaveyj1';
 
 export const CHUNK = 220, CHUNKS = M.LEN / CHUNK;
 const lifted = new Map(), lift = (t = 0xffffff) => { let v = lifted.get(t); if (v === undefined) { const c = [[t >> 16 & 255, 1.2, 14], [t >> 8 & 255, 1.18, 12], [t & 255, 1.12, 8]].map(([q, k, a]) => Math.min(255, q * k + a | 0)); lifted.set(t, v = c[0] << 16 | c[1] << 8 | c[2]); } return v; };
@@ -26,7 +26,7 @@ export function roadMaterial(m) {
       diffuseColor.rgb *= .84 + .34 * texture2D(uN, vec2(q.x * .013, q.y * .0021)).g; float seam = 1. - smoothstep(.02, .03 + fw.y, abs(fract(q.y / 60.) - .5) * 60.); diffuseColor.rgb *= 1. - .35 * seam * (1. - far);
       float li = floor(lane + .5), dx = abs(lane - li) * ${M.LANE_W}, in1 = step(.5, li) * step(li, 9.5), ph = fract(q.y / 12.), dash = mix(smoothstep(.0, fw.y / 12. + .004, ph) * (1. - smoothstep(.25, .25 + fw.y / 12. + .004, ph)), .25, far);
       float hw = max(.085, fw.x * .5), ln = (1. - smoothstep(hw, hw + fw.x, dx)) * min(1., .085 / hw * 1.35) * in1 * dash; float ed = abs(a - ${M.HALF_ROAD}), el = (1. - smoothstep(hw, hw + fw.x, ed)) * min(1., .11 / hw * 1.35);
-      float rb = step(20.3, a) * step(a, 20.75) * step(.45, fract(q.y / .6)) * (1. - far); diffuseColor.rgb *= 1. - .35 * rb;
+      float rb = step(20.3, a) * step(a, 20.75) * smoothstep(.35, .5, abs(fract(q.y / .3) - .5) * 2.) * (1. - smoothstep(.03, .12, fw.y)); diffuseColor.rgb *= 1. - .22 * rb;
       float worn = .72 + .5 * texture2D(uN, q * vec2(.31, .11)).g; vec3 pc = vec3(.72, .71, .66); vec3 ec = q.x < 0. ? vec3(.78, .50, .12) : pc; float pm = clamp(ln, 0., 1.) * min(worn, 1.); diffuseColor.rgb = mix(diffuseColor.rgb, pc, pm); diffuseColor.rgb = mix(diffuseColor.rgb, ec, el * min(worn, 1.)); totalEmissiveRadiance += (pc * pm + ec * el) * .055;
       float ey = (fract(q.y / 12.) - .62) * 12.; vec2 er = vec2(max(.04, fw.x * .6), max(.045, fw.y * .6)); float eye = (1. - smoothstep(er.x * .7, er.x, dx)) * in1 * (1. - smoothstep(er.y * .7, er.y, abs(ey))); float dist = length(vWP - cameraPosition); totalEmissiveRadiance += vec3(1., .86, .62) * eye * min(1., .045 / er.x) * min(1., .16 / er.y) * 2.6 * (1. - smoothstep(60., 420., dist));
     }

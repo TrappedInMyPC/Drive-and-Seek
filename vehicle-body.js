@@ -1,7 +1,7 @@
 // Car body surfaces. Built in ground space (y = 0 is the road) and shifted by COM_H at the end. Nose at -Z.
 import * as THREE from 'three';
-import { STYLES, COM_H, PANELS } from './vehicle-styles.js?v=myau8ht3';
-import { FACES } from './vehicle-faces.js?v=myau8ht3';
+import { STYLES, COM_H, PANELS } from './vehicle-styles.js?v=myaveyj1';
+import { FACES } from './vehicle-faces.js?v=myaveyj1';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), lerp = (a, b, t) => a + (b - a) * t, sm = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 const D2R = Math.PI / 180;
