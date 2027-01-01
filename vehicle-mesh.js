@@ -1,13 +1,14 @@
 // Procedural car models. Every car is a set of curved surface patches with real shut lines between them, merged into one
 // geometry with per-vertex material data, so a whole body with trim, lamps and interior is a single draw call.
 import * as THREE from 'three';
-import { DRIVERS } from './config.js?v=mycdwqey';
-import { STYLES, COM_H, PANELS } from './vehicle-styles.js?v=mycdwqey';
-import { shapeOf, buildBody } from './vehicle-body.js?v=mycdwqey';
-import { buildWheel, buildHub } from './vehicle-wheels.js?v=mycdwqey';
-import { buildDriver } from './vehicle-drivers.js?v=mycdwqey';
-import { takeLivery, dropLivery, blankDecals } from './vehicle-livery.js?v=mycdwqey';
-import { bodyMaterial, glassMaterial, glowMaterial, shadowMaterial } from './vehicle-materials.js?v=mycdwqey';
+import { DRIVERS } from './config.js?v=mycf5zzp';
+import { STYLES, COM_H, PANELS } from './vehicle-styles.js?v=mycf5zzp';
+import { shapeOf, buildBody } from './vehicle-body.js?v=mycf5zzp';
+import { buildWheel, buildHub } from './vehicle-wheels.js?v=mycf5zzp';
+import { Joke, jokesClean } from './jokes.js?v=mycf5zzp';
+import { buildDriver } from './vehicle-drivers.js?v=mycf5zzp';
+import { takeLivery, dropLivery, blankDecals } from './vehicle-livery.js?v=mycf5zzp';
+import { bodyMaterial, glassMaterial, glowMaterial, shadowMaterial } from './vehicle-materials.js?v=mycf5zzp';
 
 const cache = new Map();
 function template(style, quality) {
@@ -70,7 +71,7 @@ class Soft {
 }
 
 class CarMesh {
-  constructor({ style = 0, color = 0x1f6bff, quality = 'med', spot = false, driver = 0, decals = '' }) {
+  constructor({ style = 0, color = 0x1f6bff, quality = 'med', spot = false, driver = 0, decals = '', joke = -1 }) {
     const S = this.S = STYLES[style], t = template(style, quality); this.shape = shapeOf(style); this.quality = quality;
     const group = this.group = new THREE.Group();
     this.u = { uPaint: { value: new THREE.Color(color) }, uHead: { value: 0 }, uTail: { value: 0 }, uBrake: { value: 0 }, uRev: { value: 0 }, uHeat: { value: 0 }, uGhost: { value: 0 }, uFresh: { value: 0 }, uChar: { value: 0 }, uEmber: { value: 0 }, uDecal: { value: blankDecals() }, uDcOn: { value: new THREE.Vector4() } };
@@ -95,6 +96,7 @@ class CarMesh {
       }
     }
     this.style = style; this.driver = null; this.setDriver(driver);
+    this.joke = joke >= 0 ? new Joke(joke) : null; if (this.joke) group.add(this.joke.group);
     this.loose = PANELS.map(() => null); this.panes = t.body.panes; this.paneHurt = this.panes.map(() => 0);
     this._m = new THREE.Matrix4(); this._e = new THREE.Euler(0, 0, 0, 'YXZ'); this._q = new THREE.Quaternion(); this._p = new THREE.Vector3(); this._s = new THREE.Vector3(1, 1, 1);
     this.heal = 0; this.bent = [0, 0, 0, 0]; crumple(t.body.solid); crumple(t.body.glass);
@@ -228,6 +230,7 @@ class CarMesh {
   }
 
   update(dt, st) {
+    if (this.joke) { this.joke.group.visible = !this.burnt && !this.u.uGhost.value && !jokesClean(); this.joke.update(dt, st?.speed || 0); }
     const u = this.u, S = this.S;
     if (this.heal > 0) {
       this.heal = Math.max(0, this.heal - dt); const k = this.heal / this.healT, e = k * k * (3 - 2 * k); u.uFresh.value = Math.sin(Math.PI * (1 - k));
@@ -266,7 +269,7 @@ class CarMesh {
   get exhausts() { return this.shape.exhausts; }
 
   dispose() {
-    this.driver?.dispose(); dropLivery(this.livery); this.livery = null;
+    this.joke?.dispose(); this.driver?.dispose(); dropLivery(this.livery); this.livery = null;
     this.body.geo.dispose(); this.glass.geo.dispose(); this.wheels.geometry.dispose(); this.wheels.dispose(); if (this.hubs) { this.hubs.geometry.dispose(); this.hubs.dispose(); }
     this.glow.geometry.dispose(); this.ao?.geometry.dispose(); this.spot?.dispose();
     for (const m of [this.matBody, this.matGlass, this.matGlow, this.matAO, this.matChar]) m?.dispose();

@@ -5,29 +5,31 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { H, GRAVITY, GROUPS, DRIVERS, clamp } from './config.js?v=mycdwqey';
-import { buildCity } from './city.js?v=mycdwqey';
-import { buildTrack } from './track.js?v=mycdwqey';
-import { Vehicle, STYLES } from './vehicle.js?v=mycdwqey';
-import { teach } from './p2p-room.js?v=mycdwqey';
-import { Net, defaultsFor } from './net.js?v=mycdwqey';
-import { Match } from './match.js?v=mycdwqey';
-import { UI } from './ui.js?v=mycdwqey';
-import { Input } from './input.js?v=mycdwqey';
-import { Audio2 } from './audio.js?v=mycdwqey';
-import { BotDriver } from './bots.js?v=mycdwqey';
-import { FX, ChaseCam } from './fx.js?v=mycdwqey';
-import { Pedestrians } from './peds.js?v=mycdwqey';
-import { LensSplat } from './lens.js?v=mycdwqey';
-import { PoliceKit } from './police.js?v=mycdwqey';
-import * as decalBook from './decals.js?v=mycdwqey';
-import { setCleanDrivers } from './vehicle-drivers.js?v=mycdwqey';
+import { H, GRAVITY, GROUPS, DRIVERS, clamp } from './config.js?v=mycf5zzp';
+import { buildCity } from './city.js?v=mycf5zzp';
+import { buildTrack } from './track.js?v=mycf5zzp';
+import { Vehicle, STYLES } from './vehicle.js?v=mycf5zzp';
+import { jokeStyles, setCleanJokes, baseOf } from './jokes.js?v=mycf5zzp';
+import * as unlocks from './unlocks.js?v=mycf5zzp';
+import { teach } from './p2p-room.js?v=mycf5zzp';
+import { Net, defaultsFor } from './net.js?v=mycf5zzp';
+import { Match } from './match.js?v=mycf5zzp';
+import { UI } from './ui.js?v=mycf5zzp';
+import { Input } from './input.js?v=mycf5zzp';
+import { Audio2 } from './audio.js?v=mycf5zzp';
+import { BotDriver } from './bots.js?v=mycf5zzp';
+import { FX, ChaseCam } from './fx.js?v=mycf5zzp';
+import { Pedestrians } from './peds.js?v=mycf5zzp';
+import { LensSplat } from './lens.js?v=mycf5zzp';
+import { PoliceKit } from './police.js?v=mycf5zzp';
+import * as decalBook from './decals.js?v=mycf5zzp';
+import { setCleanDrivers } from './vehicle-drivers.js?v=mycf5zzp';
 
 const CITY_SEED = 7;
 const MAPS = {
   city: { name: 'City', build: buildCity, blurb: 'Alleys, tunnels, traffic and walls you can smash through. Hide, then outrun them.' },
-  fernandina: { name: 'Fernandina Beach', build: async (...a) => (await import('./fern.js?v=mycdwqey')).buildFernandina(...a), blurb: 'Downtown on Amelia Island: Centre Street, the harbour and the old depot. City rules.' },
-  highway: { name: 'Ten Lane Highway', build: async (...a) => (await import('./hwy.js?v=mycdwqey')).buildHighway(...a), blurb: 'Ten lanes of traffic and no end to the road. Hiders get ten seconds. Weave, blend in, take an exit, do not get caught.' },
+  fernandina: { name: 'Fernandina Beach', build: async (...a) => (await import('./fern.js?v=mycf5zzp')).buildFernandina(...a), blurb: 'Downtown on Amelia Island: Centre Street, the harbour and the old depot. City rules.' },
+  highway: { name: 'Ten Lane Highway', build: async (...a) => (await import('./hwy.js?v=mycf5zzp')).buildHighway(...a), blurb: 'Ten lanes of traffic and no end to the road. Hiders get ten seconds. Weave, blend in, take an exit, do not get caught.' },
   speedway: { name: 'Speedway', build: buildTrack, blurb: 'No hiding, just outrun them. One touch or too much damage and you explode. Land flips to repair.' },
 };
 const CAMERA_NAMES = { chase: 'Close behind', far: 'Far behind', cockpit: 'Driver’s seat', hood: 'Bonnet', bumper: 'Bumper' };
@@ -37,7 +39,7 @@ const isTouch = matchMedia('(pointer: coarse)').matches;
 
 // ---------- saved preferences ----------
 const prefs = {
-  quality: isTouch ? 'low' : 'high', volume: 0.8, invertPitch: false, touchSteer: 'stick', camera: 'chase', style: 0, driver: 0, decals: '', gore: 'red', camShake: 1, camMove: 0.5, lookSpeed: 1, invertLook: false, lookReturn: false, rude: true,
+  quality: isTouch ? 'low' : 'high', volume: 0.8, invertPitch: false, touchSteer: 'stick', camera: 'chase', style: 0, driver: 0, decals: '', gore: 'red', camShake: 1, camMove: 0.5, lookSpeed: 1, invertLook: false, lookReturn: false, rude: true, chat: true,
 };
 try { Object.assign(prefs, JSON.parse(localStorage.getItem('hs-prefs') || '{}')); } catch { /* storage off */ }
 const savePrefs = () => { try { localStorage.setItem('hs-prefs', JSON.stringify(prefs)); } catch { /* storage off */ } };
@@ -160,8 +162,10 @@ function addCar(row, i) {
     fx.burst('explode', p, [0, 1, 0], 1);
     audio.play('explode', { pos: p, power: 1 });
   });
+  if (car.isMe) vehicle.mesh?.joke?.seeThrough(true);
   vehicle.on('flip', (e) => {
     if (!car.isMe) return;
+    if (e.kind !== 'spin' && flipsPaid < 10 && match.state.phase === 'seek') { flipsPaid++; earn(unlocks.REWARD.flip); }
     const many = e.count >= 3 ? 'Triple ' : e.count === 2 ? 'Double ' : '';
     const name = { front: 'front flip', back: 'back flip', roll: 'barrel roll', spin: 'spin' }[e.kind] || 'flip';
     const text = many ? many + name : name[0].toUpperCase() + name.slice(1);
@@ -271,6 +275,7 @@ function onPhase() {
       audio.play('go', { power: 1 });
     }
   } else if (phase === 'over') {
+    if (lastPhase === 'seek') payRound();
     ui.results([...match.state.roster].sort((a, b) => b.score - a.score), match.state.winner, !!net.lobby?.isHost);
     go('results');
     audio.play(match.state.winner === row?.team ? 'win' : 'lose', { power: 1 });
@@ -285,6 +290,8 @@ function onPhase() {
 match.addEventListener('phase', onPhase);
 match.addEventListener('roster', syncRoster);
 match.addEventListener('caught', (ev) => {
+  if (ev.detail.by === meId() && ev.detail.victim !== meId()) earn(unlocks.REWARD.catch);
+  botSays(ev.detail.victim, [16, 17, 20, 23, 30], 0.6); botSays(ev.detail.by, [0, 1, 3, 6, 7], 0.5);
   const { victim, by, blowout, cause } = ev.detail;
   const car = cars.get(victim);
   if (blowout) { blowUp(car, victim, by, cause); return; }
@@ -425,7 +432,7 @@ onUI('rematch', () => match.start());
 onUI('restart', () => match.restart());
 onUI('endgame', () => { if (match.stop()) go('lobby'); });
 onUI('ready', ({ ready }) => net.setSelf({ ready }));
-onUI('style', ({ style }) => { prefs.style = style | 0; savePrefs(); net.setSelf({ style: prefs.style }); audio.preload?.(prefs.style); showGarage(); });
+onUI('style', ({ style }) => { prefs.style = style | 0; savePrefs(); net.setSelf({ style: prefs.style }); audio.preload?.(baseOf(prefs.style)); showGarage(); });
 onUI('driver', ({ driver }) => { prefs.driver = driver | 0; savePrefs(); net.setSelf({ driver: prefs.driver }); garage?.v.setDriver(prefs.driver); });
 onUI('decals', ({ decals }) => { prefs.decals = String(decals || ''); savePrefs(); net.setSelf({ decals: prefs.decals }); garage?.v.setDecals?.(prefs.decals); });
 onUI('decalslot', ({ slot }) => { garageView = slot || null; turnGarage(); });
@@ -437,7 +444,7 @@ onUI('spectate', ({ dir }) => cycleSpectate(dir || 1));
 onUI('settings', (s) => {
   const oldQ = prefs.quality;
   if (s.matchSettings) match.setSettings?.(s.matchSettings);
-  for (const k of ['quality', 'volume', 'invertPitch', 'touchSteer', 'camera', 'gore', 'camShake', 'camMove', 'lookSpeed', 'invertLook', 'lookReturn', 'rude']) if (s[k] !== undefined) prefs[k] = s[k];
+  for (const k of ['quality', 'volume', 'invertPitch', 'touchSteer', 'camera', 'gore', 'camShake', 'camMove', 'lookSpeed', 'invertLook', 'lookReturn', 'rude', 'chat']) if (s[k] !== undefined) prefs[k] = s[k];
   savePrefs(); applyPrefs();
   if (prefs.quality !== oldQ) ui.toast('Graphics change applies next time you open the game', 'info');
 });
@@ -460,7 +467,8 @@ function applyPrefs() {
   const clean = prefs.rude === false;
   if (clean !== applyPrefs.clean) {
     applyPrefs.clean = clean;
-    decalBook.setClean?.(clean); setCleanDrivers(clean);
+    decalBook.setClean?.(clean); setCleanDrivers(clean); setCleanJokes(clean);
+    ui.setStyles?.([...STYLES, ...jokeStyles(clean)], prefs.style);
     ui.setDrivers?.(DRIVERS.map((d) => (clean && d.clean) || d), prefs.driver);
   }
   if (cam) { cam.shakeAmount = prefs.camShake; cam.move = prefs.camMove ?? 0.5; if (cam.mode !== 'orbit') cam.setMode(prefs.camera); }
@@ -619,6 +627,8 @@ function frame(now) {
 
   const pad = input.poll();
   if (pad.pause && inMatch()) go(screen === 'game' ? 'paused' : 'game');
+  if (pad.chat && screen === 'game') ui.openChat();
+  hearChat();
   if (pad.camera && screen === 'game') { { const all = ChaseCam.VIEWS; prefs.camera = all[(all.indexOf(prefs.camera) + 1) % all.length]; } ui.toast(CAMERA_NAMES[prefs.camera], 'info'); savePrefs(); applyPrefs(); ui.setPrefs?.(prefs); }
   match.paused = !!(paused && net.lobby?.solo);
   match.update(dt);
@@ -649,6 +659,31 @@ function frame(now) {
   if (inMatch()) hud(subject);
   if (composer) composer.render(dt); else ctx.renderer.render(ctx.scene, ctx.camera);
 }
+
+// ---------- points and quick chat ----------
+let flipsPaid = 0, chatAt = 0, chatSeq = (Math.random() * 1e6) | 0; const heardChat = new Map();
+function earn(n) { const got = unlocks.earn(n); if (got.length) { ui.unlocked(got); audio.play('trick', { power: 1 }); } }
+function payRound() { // at the scoreboard
+  const row = myRow(); if (!row) return; flipsPaid = 0; if (!row.start && !row.team) return;
+  earn(unlocks.REWARD.round + (match.state.winner && match.state.winner === row.team ? unlocks.REWARD.win : 0) + (row.team === 'blue' && row.alive !== false ? unlocks.REWARD.survive : 0));
+}
+function speak(id, name, team, i) { ui.chatLine(name, team, i); const c = cars.get(id); c?.vehicle.mesh?.driver?.swear?.(); }
+onUI('chat', ({ i }) => {
+  const now = performance.now(), me = myRow(); if (now - chatAt < 1500) return; chatAt = now;
+  chatSeq = (chatSeq + 1) % 1e6; net.setExtra?.([chatSeq, i]); speak(meId(), me?.name || prefs.name || 'You', me?.team, i);
+});
+function hearChat() { // a line rides along with each player's details: a number that goes up, and which line
+  const l = net.lobby; if (!l) { heardChat.clear(); return; }
+  for (const p of l.players.values()) {
+    const x = p.extra, ok = Array.isArray(x) && Number.isInteger(x[0]) && Number.isInteger(x[1]) && x[1] >= 0 && x[1] < 64, was = heardChat.get(p.id), now = performance.now();
+    if (!was) { heardChat.set(p.id, { n: ok ? x[0] : -1, at: 0 }); continue; }
+    if (!ok || x[0] === was.n) continue; was.n = x[0];
+    if (p.isMe || now - was.at < 1000) continue; was.at = now;
+    speak(p.id, p.name, match.state.roster.find((r) => r.id === p.id)?.team, x[1]);
+  }
+}
+const pickOf = (l) => l[(Math.random() * l.length) | 0];
+function botSays(id, lines, odds) { const r = match.state.roster.find((q) => q.id === id); if (r?.isBot && net.lobby?.solo && Math.random() < odds) setTimeout(() => speak(id, r.name, r.team, pickOf(lines)), 500 + Math.random() * 900); }
 
 function countdown() { // beeps for the last seconds of hiding and of the hunt
   const { phase, timeLeft } = match.state;
@@ -858,10 +893,10 @@ async function boot() {
   await ctx.renderer.compileAsync?.(scene, camera).catch(() => {});
   ui.setLoading(1, 'Ready');
   refreshNet();
-  ui.setStyles?.(STYLES, prefs.style);
+  ui.setStyles?.([...STYLES, ...jokeStyles(prefs.rude === false)], prefs.style);
   ui.setDrivers?.(DRIVERS.map((d) => (prefs.rude === false && d.clean) || d), prefs.driver);
   ui.setPrefs?.(prefs);
-  audio.preload?.(prefs.style);
+  audio.preload?.(baseOf(prefs.style));
   ui.setMaps?.(Object.entries(MAPS).map(([id, m]) => ({ id, name: m.name, blurb: m.blurb, preview: null })));
   go('home'); showGarage();
   addEventListener('resize', resize); addEventListener('sideways', resize);

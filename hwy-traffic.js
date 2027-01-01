@@ -4,10 +4,10 @@
 //   shapes   every model at every distance lives in one data texture, so all the traffic takes a handful of draw calls
 //   Traffic  bodies, dodging, crashes, near misses, drawing
 import * as THREE from 'three';
-import { rng, clamp, TEAM_COLOR } from './config.js?v=mycdwqey';
-import { STYLES, COM_H } from './vehicle-styles.js?v=mycdwqey';
-import { Builder, M, shapeOf, buildBody } from './vehicle-body.js?v=mycdwqey';
-import { buildWheel } from './vehicle-wheels.js?v=mycdwqey';
+import { rng, clamp, TEAM_COLOR } from './config.js?v=mycf5zzp';
+import { STYLES, COM_H } from './vehicle-styles.js?v=mycf5zzp';
+import { Builder, M, shapeOf, buildBody } from './vehicle-body.js?v=mycf5zzp';
+import { buildWheel } from './vehicle-wheels.js?v=mycf5zzp';
 
 const ss = (t) => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); }, dss = (t) => (t <= 0 || t >= 1 ? 0 : 6 * t * (1 - t));
 const hash = (a, b, c = 0) => { let h = Math.imul(a + 1013, 374761393) ^ Math.imul(b + 77, 668265263) ^ Math.imul(c + 5, 1274126177); h = Math.imul(h ^ (h >>> 13), 1103515245); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };

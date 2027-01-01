@@ -4,8 +4,8 @@
 // on the window sill and has opinions about the car behind. Shared bad habits: wind (green), burps, raspberries and a speech bubble of #@$%!.
 // Local space: origin at the hip, +Y up, -Z forwards, about 1 unit tall.
 import * as THREE from 'three';
-import { Builder, shapeOf } from './vehicle-body.js?v=mycdwqey';
-import { COM_H } from './vehicle-styles.js?v=mycdwqey';
+import { Builder, shapeOf } from './vehicle-body.js?v=mycf5zzp';
+import { COM_H } from './vehicle-styles.js?v=mycf5zzp';
 
 const BODY = 0, HEAD = 1, ARM_L = 2, ARM_R = 3, GAG_A = 4, GAG_B = 5, LIDS = 6, MOUTH = 7, EYE_L = 8, EYE_R = 9, PUP_L = 10, PUP_R = 11, BROW_L = 12, BROW_R = 13, FART = 14, BURP = 15, SAY = 16, FORE = 17, LICK = 18, GUT = 19, N = 20;
 const brow = (s) => (s < 0 ? BROW_L : BROW_R);
@@ -295,6 +295,39 @@ const CAST = [
     k.ball(MOUTH, [0, 0.655, -0.165], [0.128, 0.034, 0.108], LIP, { d: 0.75 }); k.ball(MOUTH, [0, 0.676, -0.170], [0.100, 0.018, 0.088], MAW, { d: 0.5 }); k.tongueAt([0, 0.670, -0.250]);
     k.ball(GAG_B, [0.010, 0.895, 0.0], [0.150, 0.070, 0.135], ICE, { d: 0.95, rot: [0, 0, -0.10] }); k.tube(GAG_B, [[0.015, 0.955, 0], [0.020, 0.985, 0]], [0.052, 0.050], WHITE, { n: 1, sides: 8 }); k.ring(HEAD, [0, 0.835, -0.005], 0.158, 0.012, WHITE, { rot: [Math.PI / 2 + 0.05, 0, 0], sy: 0.9, n: 12, sides: 4 });
     return { neck: [0, 0.30, 0.03], a: { at: [0, 0.29, 0.015], of: BODY, wob: 0.3, puff: 0.34, pop: 0.18, wind: [0, 0.1, 0.06], on: { crash: 1.1, caught: 1.1, honk: 0.4 } }, b: { at: [0, 0.85, 0], pop: 0.45, wob: 0.5, jelly: 2.5, on: { crash: 1, air: 0.8, caught: 0.8 } }, hide: 0.33, beak: 1, bob: 1 };
+  },
+  (k, rig) => { // Big Shit Sid: exactly what it looks like, in shades and a gold chain
+    const T = m(0.190, 0.085, 0.030, 0.38), T2 = m(0.130, 0.056, 0.020, 0.42), CORN = m(0.74, 0.50, 0.08, 0.4), BAG = m(0.08, 0.035, 0.02, 0.7), SHADE = m(0.015, 0.014, 0.020, 0.08, 0.3);
+    k.ball(BODY, [0, 0.13, 0.01], [0.285, 0.155, 0.235], T, { d: 1 }); k.ball(BODY, [0, 0.325, 0.01], [0.225, 0.125, 0.190], T2, { d: 1 }); k.ring(BODY, [0, 0.235, 0.01], 0.235, 0.035, T2, { n: 12, sides: 5 }); k.chain(0.40, 0.165);
+    k.arm(1, rig, T, T2, 0.050); k.fore(rig, T, T2, 0.054, { cig: 2, tat: '#@&!', ink: CORN, bangle: GOLD });
+    k.ball(HEAD, [0, 0.545, 0], [0.205, 0.130, 0.180], T, { d: 1.05 }); k.ball(HEAD, [0.01, 0.690, 0], [0.150, 0.110, 0.135], T2, { d: 0.95 }); k.tube(HEAD, [[0.01, 0.76, 0], [0.0, 0.85, 0.005], [0.045, 0.92, 0.0], [0.115, 0.945, -0.01]], [0.095, 0.060, 0.034, 0.006], T, { n: 6, sides: 7 });
+    for (const [x, y, z] of [[0.155, 0.50, -0.125], [-0.10, 0.46, -0.165], [-0.125, 0.72, -0.075]]) k.ball(HEAD, [x, y, z], [0.022, 0.017, 0.018], CORN, { d: 0.4 }); k.ball(BODY, [0.17, 0.16, -0.18], [0.024, 0.019, 0.02], CORN, { d: 0.4 });
+    k.eyes(0.595, -0.160, 0.078, 0.052, T2, { pupil: 0.42, half: 0.10, bag: BAG }); k.mouth(0.470, -0.172, 0.068, 0.034, { gold: 1 });
+    for (const s of [-1, 1]) k.ball(GAG_B, [s * 0.082, 0.690, -0.135], [0.070, 0.042, 0.020], SHADE, { d: 0.7, box: 0.5 }); k.tube(GAG_B, [[-0.16, 0.705, -0.10], [0, 0.710, -0.150], [0.16, 0.705, -0.10]], 0.010, GOLD, { n: 4, sides: 4 });
+    for (const [x, y, z] of [[0.24, 0.80, 0.05], [-0.22, 0.88, -0.05], [0.05, 1.02, 0.10]]) k.fly(GAG_A, [x, y, z], 0.018);
+    return { neck: [0, 0.42, 0], a: { at: [0, 0.85, 0], wob: 0.9, pop: 0.4, grow: 0.3, on: { crash: 1, honk: 0.7, caught: 1 } }, b: { at: [0, 0.69, -0.10], pop: 0.35, wob: 0.15, on: { crash: 1, air: 0.5, caught: 1 } }, gas: 1.6, rumble: 1, jelly: 1 };
+  },
+  (k, rig) => { // Bastard Goose: eyebrows, a tattoo and no off switch
+    const W = m(0.74, 0.73, 0.68, 0.8), W2 = m(0.58, 0.57, 0.53, 0.85), BILL = m(0.72, 0.27, 0.030, 0.4), BILL2 = m(0.52, 0.17, 0.020, 0.45), LEA = m(0.030, 0.028, 0.034, 0.35), BAG = m(0.34, 0.10, 0.10, 0.7), LIDW = m(0.55, 0.50, 0.44, 0.7);
+    k.ball(BODY, [0, 0.155, 0.02], [0.250, 0.215, 0.215], W, { d: 1.05 }); for (const s of [-1, 1]) { k.ball(BODY, [s * 0.150, 0.215, 0.0], [0.125, 0.170, 0.190], LEA, { d: 0.9 }); k.card(BODY, [s * 0.055, 0.335, -0.185], [0.8, s * 0.5, 0], [-s * 0.5, 0.8, 0.1], 0.06, 0.13, LEA); } k.chain(0.36, 0.125);
+    k.arm(1, rig, LEA, W, 0.056); k.fore(rig, LEA, W, 0.058, { bare: W, tat: 'MUM', spike: 1, can: m(0.05, 0.28, 0.10, 0.3, 0.4) });
+    k.tube(HEAD, [[0, 0.27, 0.04], [0, 0.41, 0.065], [0, 0.54, 0.035], [0, 0.66, 0.0]], [0.088, 0.068, 0.064, 0.080], W, { n: 7, sides: 9 }); k.ball(HEAD, [0, 0.725, -0.015], [0.140, 0.120, 0.165], W, { d: 1.05 });
+    k.ball(HEAD, [0, 0.722, -0.215], [0.072, 0.045, 0.125], BILL, { d: 0.95, bend: (v) => { v.y += v.z < 0 ? v.z * 0.16 : 0; } }); for (const s of [-1, 1]) k.ball(HEAD, [s * 0.026, 0.752, -0.235], [0.009, 0.006, 0.014], INK, { d: 0.35 }); k.ball(MOUTH, [0, 0.672, -0.200], [0.062, 0.022, 0.108], BILL2, { d: 0.8 }); k.ball(MOUTH, [0, 0.690, -0.195], [0.052, 0.014, 0.095], MAW, { d: 0.5 });
+    if (rig.fine) for (let i = 0; i < 5; i++) for (const s of [-1, 1]) k.tube(HEAD, [[s * (0.060 - i * 0.004), 0.700, -0.16 - i * 0.032], [s * (0.056 - i * 0.004), 0.682, -0.16 - i * 0.032]], [0.008, 0.002], WHITE, { n: 1, sides: 4 });
+    k.eyes(0.770, -0.095, 0.092, 0.050, LIDW, { pupil: 0.34, half: 0.62, browR: 0.026, bag: BAG }); k.tongueAt([0, 0.690, -0.27]); k.cig(HEAD, [0.055, 0.690, -0.270], [0.09, -0.02, -0.10]);
+    for (const [x, a] of [[-0.03, -0.3], [0, 0], [0.03, 0.35]]) k.tube(GAG_A, [[x, 0.83, 0.02], [x + a * 0.09, 0.93, 0.05], [x + a * 0.19, 0.985, 0.10]], [0.024, 0.017, 0.004], W2, { n: 3, sides: 5 }); k.tube(HEAD, [[-0.115, 0.79, -0.085], [-0.128, 0.72, -0.090]], [0.005, 0.005], BAG, { n: 1, sides: 4 });
+    for (const s of [-1, 1]) k.ball(GAG_B, [s * 0.05, 0.16, 0.245], [0.055, 0.035, 0.115], W2, { d: 0.7, rot: [0.5, s * 0.3, 0] });
+    return { neck: [0, 0.32, 0.05], a: { at: [0, 0.83, 0.02], wob: 0.5, wind: [0.25, 0.05, 0.12], on: { crash: 1, caught: 1 } }, b: { at: [0, 0.16, 0.21], of: BODY, wob: 0.7, on: { honk: 1, boost: 0.6 } }, beak: 1, bob: 1, gas: 0.8 };
+  },
+  (k, rig) => { // Knobhead Keith: a cone, hi-vis, half a pint down him
+    const O = m(0.80, 0.165, 0.020, 0.45), O2 = m(0.60, 0.11, 0.015, 0.5), REF = m(0.74, 0.76, 0.76, 0.22), VIS = m(0.56, 0.72, 0.03, 0.6), SKN = m(0.60, 0.30, 0.20, 0.65), BAG = m(0.38, 0.05, 0.05, 0.7), MUD = m(0.10, 0.06, 0.035, 0.9);
+    k.vest(SKN, 0.205); k.chest(0.315, -0.150); for (const s of [-1, 1]) { k.ball(BODY, [s * 0.125, 0.21, 0.005], [0.115, 0.205, 0.188], VIS, { d: 0.95 }); k.tube(BODY, [[s * 0.125, 0.40, -0.06], [s * 0.145, 0.22, -0.185], [s * 0.140, 0.08, -0.185]], 0.022, REF, { n: 5, sides: 4 }); }
+    k.arm(1, rig, SKN, SKN, 0.050); k.fore(rig, SKN, SKN, 0.052, { mug: 1, tat: 'OI' });
+    k.ball(HEAD, [0, 0.455, 0], [0.265, 0.030, 0.235], O2, { box: 0.75, d: 1.0 }); k.tube(HEAD, [[0, 0.465, 0], [0, 0.62, 0], [0, 0.80, 0], [0, 0.985, 0]], [0.205, 0.160, 0.108, 0.050], O, { n: 7, sides: 13 }); k.tube(HEAD, [[0, 0.755, 0], [0, 0.845, 0]], [0.130, 0.103], REF, { n: 2, sides: 13 }); k.tube(HEAD, [[0, 0.505, 0], [0, 0.535, 0]], [0.203, 0.194], REF, { n: 1, sides: 13 });
+    k.eyes(0.665, -0.140, 0.070, 0.056, O2, { pupil: 0.38, odd: 1.25, half: 0.05, cross: 0.34, bag: BAG }); k.ball(HEAD, [0, 0.615, -0.190], [0.040, 0.035, 0.036], m(0.62, 0.08, 0.05, 0.4), { d: 0.65 }); k.mouth(0.555, -0.188, 0.060, 0.034, { teeth: 0.34 }); k.cig(HEAD, [-0.05, 0.555, -0.195], [-0.09, -0.03, -0.10]);
+    k.ball(HEAD, [0.10, 0.60, 0.135], [0.060, 0.040, 0.03], MUD, { d: 0.5 }); k.tube(GAG_A, [[0, 0.985, 0], [0.01, 1.03, 0.01]], [0.046, 0.040], O2, { n: 1, sides: 9 }); k.ball(GAG_A, [0.01, 1.065, 0.01], [0.050, 0.045, 0.050], EMBER, { d: 0.7 });
+    k.tube(GAG_B, [[0.19, 0.465, 0.12], [0.25, 0.43, 0.26], [0.22, 0.47, 0.40], [0.27, 0.43, 0.52]], [0.030, 0.034, 0.034, 0.022], REF, { n: 7, flat: 0.12, sides: 5 });
+    return { neck: [0, 0.43, 0], a: { at: [0, 0.99, 0], pop: 0.6, wob: 0.3, grow: 0.3, on: { crash: 1, honk: 0.7, caught: 1, boost: 0.5 } }, b: { at: [0.19, 0.465, 0.12], wind: [0.1, 0.5, 0.35], wob: 0.3 }, chug: 1 };
   },
 ];
 

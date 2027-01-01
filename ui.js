@@ -1,7 +1,10 @@
 // Menus and HUD. All DOM is built here inside `root`; text from other players only ever goes through textContent.
-import { DEFAULT_SETTINGS, DRIVERS, clamp } from './config.js?v=mycdwqey';
-import { FACES } from './driver-icons.js?v=mycdwqey'; // head and shoulders, one per driver
-import * as DECALS from './decals.js?v=mycdwqey';
+import { DEFAULT_SETTINGS, DRIVERS, CAR_COUNT, clamp } from './config.js?v=mycf5zzp';
+import { JOKES, baseOf } from './jokes.js?v=mycf5zzp';
+import { CHAT, CHAT_TABS, PER_TAB, chatText } from './chat.js?v=mycf5zzp';
+import * as UNLOCK from './unlocks.js?v=mycf5zzp';
+import { FACES } from './driver-icons.js?v=mycf5zzp'; // head and shoulders, one per driver
+import * as DECALS from './decals.js?v=mycf5zzp';
 
 
 // ---- small DOM helpers ----
@@ -53,9 +56,14 @@ const STYLE_LIST = [
   ['Coupe', 'Rotary sports coupe that loves high revs'], ['Hatch', 'Hot hatch, small enough for any alley'], ['Pickup', 'Diesel truck, tall and hard to miss'], ['Muscle', 'Big V8, loud and easy to slide'],
   ['Supercar', 'Low V10 wedge with the engine behind you'], ['Roadster', 'Open top, screaming V8'], ['Bubble', 'Round little classic with a clattery engine'], ['Rally', 'Boxy sedan with a very serious wing'],
   ['Tuner', 'Long bonnet, straight six, big turbo'], ['Micro', 'Tiny three-cylinder city car'], ['Van', 'Boxy diesel van, room for parcels'], ['Offroader', 'Upright 4x4 with a spare on the back'],
+  ...JOKES.map(d => [d.name, d.tag]),
 ].map(([name, tag]) => ({ name, tag }));
 const styleOf = v => (Number.isInteger(v) && v >= 0 && v < STYLE_LIST.length ? v : 0);
-const side = i => { const [d, f, r, w, glass] = SIDES[styleOf(i)]; return svg('0 0 136 54', `<path d="${d}"/>${glass && `<path class="glass" d="${glass}"/>`}<circle cx="${r}" cy="42" r="${w}"/><circle cx="${f}" cy="42" r="${w}"/>`, 'car-side'); };
+const TOPS = [ // what the joke cars carry, above the roof line
+  '<path d="M84 14V-6c0-6 6-8 8-3v-27c0-6 9-6 9 0v25c2-4 8-3 9 1 2-3 8-2 8 3V2c0 8-4 12-10 12z"/>', '<path d="M34 6h36l-4-12h-28zM28-22h52c0 10-8 16-16 16H42c-8 0-14-7-14-16zM78-46h16v34H78zM72-46l8 24h-7l-8-22z"/>',
+  '<path d="M26 8c-6-9 2-14 8-13-4-9 6-13 10-12-3-9 8-11 9-21 11 5 11 14 7 20 9 0 13 8 8 13 8 0 13 7 8 13z"/>', '<path d="M74 12h54l5-22H69zM78-12c-3-10 6-10 5-22 9 6 8 12 10 16 2-5 2-8 1-13 9 7 11 11 9 19zM104-12c-2-8 5-9 5-16 7 5 9 9 8 16z"/>',
+];
+const side = i => { i = styleOf(i); const top = TOPS[i - CAR_COUNT] || '', [d, f, r, w, glass] = SIDES[baseOf(i)]; return svg(top ? '0 -46 136 100' : '0 0 136 54', top + `<path d="${d}"/>${glass && `<path class="glass" d="${glass}"/>`}<circle cx="${r}" cy="42" r="${w}"/><circle cx="${f}" cy="42" r="${w}"/>`, 'car-side'); };
 
 const DRIVER_NAMES = DRIVERS.map(d => d.name), DRIVER_TAGS = DRIVERS.map(d => d.blurb || '');
 const NO_FACE = '<path fill="#8494a1" d="M8 64c1-14 10-19 24-19s23 5 24 19z"/><circle cx="32" cy="27" r="16" fill="#8494a1"/>';
@@ -132,6 +140,11 @@ export class UI extends EventTarget {
     this.loadEl = h('.maploading', { hidden: true, role: 'progressbar', 'aria-label': 'Loading the map' }, h('p'), h('div', null, h('i'), h('b')));
     root.append(this.hudEl, this.loadEl, this.flashEl, this.stage, this.over);
     this._watchFull();
+    addEventListener('keydown', e => { // the chat panel takes the number keys and Esc while it is open
+      if (this.el.chat.hidden || this.screen !== 'game') return; const n = /^(?:Digit|Numpad)([1-8])$/.exec(e.code)?.[1];
+      if (n) this._sendChat(this._chatTab * PER_TAB + (+n - 1)); else if (e.code === 'Escape') this.openChat(false); else return;
+      e.preventDefault(); e.stopImmediatePropagation();
+    }, true);
     addEventListener('keydown', e => {
       if (e.code === 'KeyU' && !e.repeat && this.screen === 'game' && !this.el.offer.hidden) { this._emit('unstuck'); return; }
       if (e.code !== 'Escape' || e.repeat) return;
@@ -509,13 +522,22 @@ export class UI extends EventTarget {
     body.before(about); fill(tab);
     return board;
   }
+  // points: what you have, what comes next
+  _rep() {
+    const n = UNLOCK.nextUp(), p = UNLOCK.getPoints(), clean = this.prefs.rude === false;
+    return h('p.rep', null, h('b', { textContent: `${p.toLocaleString('en')} points` }), h('span', { textContent: n ? `${(n.at - p).toLocaleString('en')} to go for ${clean && n.kind === 'decal' ? 'a rude decal' : UNLOCK.nameOf(n, clean)}` : 'You have unlocked the lot' }));
+  }
+  _price(kind, id) { const at = UNLOCK.priceOf(kind, id); return at ? h('i.lock', { textContent: at.toLocaleString('en') }) : null; }
+  _locked(name, at) { this.toast(`${name} opens at ${at.toLocaleString('en')} points. You have ${UNLOCK.getPoints().toLocaleString('en')}. Catch people, or stay hidden.`, 'info'); }
+  unlocked(list) { const clean = this.prefs.rude === false; for (const u of list) if (!(clean && u.kind !== 'driver')) this.toast(`Unlocked: ${UNLOCK.nameOf(u, clean)}`, 'info'); if (this.screen === 'garage') this._garageFill?.(this._garageTab); }
   _pick(cars, about) {
-    const pick = h('div.pick' + (cars ? '.cars' : '.drivers'), { role: 'radiogroup', 'aria-label': cars ? 'Car' : 'Driver' }), names = cars ? this.styles.map(s => s.name) : this.driverNames, now = cars ? this.style : this.driver;
+    const clean = this.prefs.rude === false, kind = cars ? 'style' : 'driver', pick = h('div.pick' + (cars ? '.cars' : '.drivers'), { role: 'radiogroup', 'aria-label': cars ? 'Car' : 'Driver' }), names = cars ? this.styles.map(s => s.name) : this.driverNames, now = cars ? this.style : this.driver;
     const say = i => about.replaceChildren(h('b', { textContent: names[i] || names[0] }), h('span', { textContent: (cars ? this.styles[i]?.tag : this.driverTags[i]) || '' }));
-    pick.append(...names.map((name, i) => h('button', { role: 'radio', 'aria-checked': String(i === now), onclick: e => {
+    pick.append(...names.map((name, i) => cars && clean && i >= CAR_COUNT ? null : h('button' + (UNLOCK.priceOf(kind, i) ? '.locked' : ''), { role: 'radio', 'aria-checked': String(i === now), onclick: e => {
+      const at = UNLOCK.priceOf(kind, i); if (at) { say(i); this._locked(name, at); return; }
       this[cars ? 'style' : 'driver'] = i; for (const b of pick.children) b.setAttribute('aria-checked', String(b === e.currentTarget)); say(i); this._emit(cars ? 'style' : 'driver', cars ? { style: i } : { driver: i });
-    } }, cars ? side(i) : face(i), h('b', { textContent: name }))));
-    say(now); return pick;
+    } }, cars ? side(i) : face(i), h('b', { textContent: name }), this._price(kind, i))).filter(Boolean));
+    say(now); return h('div', null, this._rep(), pick);
   }
 
   // Decals. Full liveries dress the whole car in one tap. Otherwise pick a panel, then what goes on it: each panel holds a
@@ -562,9 +584,9 @@ export class UI extends EventTarget {
       if (why === 'ink') for (const c of grid.querySelectorAll('canvas')) if (c.__id != null && by.get(c.__id)?.tint) { c.__todo = true; if (c.__seen || !look) paint(c); }
     };
     const tile = (text, icon, onclick, id) => { const b = h('button.act', { onclick }, svg('0 0 24 24', icon, 'line'), h('span', { textContent: text })); b.__id = id; return b; };
-    const sticker = id => { const c = h('canvas', { width: Math.round(72 * dpr), height: Math.round(72 * dpr) }), n = by.get(id).name, b = h('button', { title: n, 'aria-label': n, onclick: () => put(b.__id) }, c); b.__id = c.__id = id; queue(c); return b; };
+    const sticker = id => { const c = h('canvas', { width: Math.round(72 * dpr), height: Math.round(72 * dpr) }), n = by.get(id).name, lock = UNLOCK.priceOf('decal', id), b = h('button' + (lock ? '.locked' : ''), { title: n, 'aria-label': lock ? `${n}, locked` : n, onclick: () => { const at = UNLOCK.priceOf('decal', b.__id); if (at) this._locked(n, at); else put(b.__id); } }, c, this._price('decal', id)); b.__id = c.__id = id; queue(c); return b; };
     const surprise = () => {
-      let l = {}; for (let i = 0; i < 12; i++) { l = DECALS.randomDecals((Math.random() * 2 ** 31) | 0) || {}; if (this.prefs.rude !== false || !DECALS.isRude?.(l)) break; l = {}; }
+      let l = {}; for (let i = 0; i < 12; i++) { l = DECALS.randomDecals((Math.random() * 2 ** 31) | 0) || {}; if ((this.prefs.rude !== false || !DECALS.isRude?.(l)) && !Object.values(l).some(e => e && (UNLOCK.priceOf('decal', e.id) || e.over && UNLOCK.priceOf('decal', e.over.id)))) break; l = {}; }
       this.loadout = l; this.decalTop = !!here()?.over; same(); change('ink');
     };
     const numbers = () => { // one racing number, in any style, worn everywhere the car shows a number
@@ -681,15 +703,16 @@ export class UI extends EventTarget {
       this._slider('Automatic camera movement', 'cam-move', p.camMove ?? 0.5, 0, 1, 0.1, put('camMove')),
       this._slider('Camera shake', 'cam-shake', p.camShake ?? 1, 0, 1.5, 0.1, put('camShake')),
       row('Pedestrian hits', 'gore', [['red', 'Red splash'], ['off', 'Off']]),
-      this._switch('Rude humour', p.rude !== false, put('rude')), h('p.hint', { textContent: 'Off hides rude stickers on every car, yours and other people’s.' }),
+      this._switch('Rude humour', p.rude !== false, put('rude')), h('p.hint', { textContent: 'Off cleans up chat, drivers, stickers and joke cars, yours and other people’s.' }),
+      this._switch('Show quick chat', p.chat !== false, put('chat')),
       this._switch('Flip front and back tilt', !!p.invertPitch, put('invertPitch')),
       h('button.link', { textContent: 'Credits', onclick: () => this._open('credits') }));
   }
   _help() {
     const dev = this.root.classList.contains('is-touch') ? 'touch' : this.root.classList.contains('is-pad') ? 'pad' : 'keys';
     const sets = {
-      touch: [['Steer', 'Left thumb, anywhere on the left side'], ['Drift', 'Rest a thumb between Gas and Drift to hold both'], ['Wheelie', 'At speed, hold Gas and Brake together'], ['Tilt in the air', 'The same thumb: push for front tilt, pull for back tilt'], ['Turn the camera', 'Drag anywhere on the right. Tap twice to put it back'], ['Look behind', 'Hold the down arrow button'], ['Repair', 'Tap the little car. It needs 18 s between repairs']],
-      keys: [['Drive', 'W A S D or arrow keys'], ['Boost', 'Shift'], ['Drift', 'Space'], ['Wheelie', 'At speed, hold W and S together'], ['Front and back tilt', 'W and S in the air'], ['Turn and roll', 'A and D, Q and E in the air'], ['Repair', 'F, every 18 s'], ['Flip upright', 'R'], ['Horn', 'H'], ['Headlights', 'L'], ['Change camera', 'C'], ['Turn the camera', 'Mouse. Click the game first to hide the pointer'], ['Camera back behind the car', 'V or middle click'], ['Look behind', 'Hold right click or B'], ['Full screen', 'Alt and Enter']],
+      touch: [['Steer', 'Left thumb, anywhere on the left side'], ['Drift', 'Rest a thumb between Gas and Drift to hold both'], ['Wheelie', 'At speed, hold Gas and Brake together'], ['Tilt in the air', 'The same thumb: push for front tilt, pull for back tilt'], ['Turn the camera', 'Drag anywhere on the right. Tap twice to put it back'], ['Look behind', 'Hold the down arrow button'], ['Quick chat', 'The speech bubble under the camera button'], ['Repair', 'Tap the little car. It needs 18 s between repairs']],
+      keys: [['Drive', 'W A S D or arrow keys'], ['Boost', 'Shift'], ['Drift', 'Space'], ['Wheelie', 'At speed, hold W and S together'], ['Front and back tilt', 'W and S in the air'], ['Turn and roll', 'A and D, Q and E in the air'], ['Repair', 'F, every 18 s'], ['Flip upright', 'R'], ['Horn', 'H'], ['Headlights', 'L'], ['Change camera', 'C'], ['Turn the camera', 'Mouse. Click the game first to hide the pointer'], ['Camera back behind the car', 'V or middle click'], ['Look behind', 'Hold right click or B'], ['Quick chat', 'T, then 1 to 8. T again for the next page'], ['Full screen', 'Alt and Enter']],
       pad: [['Gas and brake', 'Right and left trigger'], ['Boost', 'A or Cross'], ['Drift', 'X or Square'], ['Wheelie', 'At speed, hold both triggers'], ['Tilt in the air', 'Left stick, bumpers to roll'], ['Repair', 'Y or Triangle, every 18 s'], ['Flip upright', 'B or Circle'], ['Horn', 'Press the left stick'], ['Headlights', 'D-pad up'], ['Change camera', 'Press the right stick'], ['Turn the camera', 'Right stick. D-pad left or right puts it back'], ['Look behind', 'Hold D-pad down']],
     };
     const table = h('dl.keys'), fill = k => table.replaceChildren(...sets[k].map(([a, b]) => h('div', null, h('dt', { textContent: a }), h('dd', { textContent: b })))); fill(dev);
@@ -706,6 +729,7 @@ export class UI extends EventTarget {
         h('p', { textContent: 'Fernandina Beach plays by the same rules in a small Florida harbour town. The docks end in water, so mind the edge.' }),
         h('p', { textContent: 'The highway is one long loop, all one way, and hiders get ten seconds. The strip beside the map shows the whole lap with you in the middle. Horns sound every 20 s there.' }),
         h('p', { textContent: 'On the speedway nobody hides and red leaves the garage at once. One touch from red or too much damage and a blue car explodes, then comes back red. Red cars that wreck restart from the garage. Landing a flip is the only repair: 25% each. Horns sound every 20 s there too.' }),
+        h('p', { textContent: `Play to earn points: ${UNLOCK.REWARD.catch} for a catch, ${UNLOCK.REWARD.survive} for staying uncaught, ${UNLOCK.REWARD.win} for a win and ${UNLOCK.REWARD.round} for finishing a round. They open joke cars, drivers and decals in the garage.` }),
         h('p', { textContent: 'Choose your car, your driver and your livery in the garage. Every panel takes a stripe or pattern with a badge or number on top.' }),
         h('p', { textContent: 'Wedged in somewhere? Pause and choose “Unstuck my car”.' })),
       h('div', null, this._segment('Controls for', [['touch', 'Touch'], ['keys', 'Keyboard'], ['pad', 'Gamepad']], dev, fill), table)));
@@ -774,6 +798,25 @@ export class UI extends EventTarget {
     return el;
   }
 
+  // ---- quick chat ----
+  /** Opens the panel; asked again while open, it turns the page, and closes after the last one. */
+  openChat(on) {
+    const box = this.el.chat; clearTimeout(this._chatT);
+    if (on === undefined) { if (box.hidden) { on = true; this._chatTab = 0; } else { this._chatTab++; on = this._chatTab < CHAT_TABS.length; } }
+    box.hidden = !on; if (!on) return;
+    const clean = this.prefs.rude === false, t = this._chatTab ||= 0;
+    box.replaceChildren(h('div.ctabs', null, ...CHAT_TABS.map((n, i) => h('button' + (i === t ? '.on' : ''), { textContent: n, onclick: ev => { ev.currentTarget.blur(); this._chatTab = i; this.openChat(true); } })), h('button.cx', { 'aria-label': 'Close', textContent: '\u00d7', onclick: ev => { ev.currentTarget.blur(); this.openChat(false); } })),
+      h('div.clines', null, ...CHAT.slice(t * PER_TAB, (t + 1) * PER_TAB).map((_, i) => h('button', { onclick: ev => { ev.currentTarget.blur(); this._sendChat(t * PER_TAB + i); } }, h('i', { textContent: i + 1 }), h('span', { textContent: chatText(t * PER_TAB + i, clean) })))));
+    this._chatT = setTimeout(() => this.openChat(false), 9000);
+  }
+  _sendChat(i) { this.openChat(false); this._emit('chat', { i }); }
+  /** A line somebody said. */
+  chatLine(name, team, i) {
+    if (this.prefs.chat === false) return; const text = chatText(i, this.prefs.rude === false); if (!text) return;
+    const li = h('li.' + (team === 'red' ? 'red' : team === 'blue' ? 'blue' : 'grey'), null, h('b', { textContent: str(name, 16) || 'Driver' }), h('span', { textContent: text }));
+    const log = this.el.chatlog; log.append(li); while (log.children.length > 3) log.firstChild.remove(); setTimeout(() => li.remove(), 6000);
+  }
+
   // ---- HUD ----
   _buildHUD() {
     const e = this.el = {};
@@ -782,6 +825,7 @@ export class UI extends EventTarget {
     const hud = h('div.hud', null,
       h('div.gantry', null, e.team = h('div.team'), h('div.clock', null, e.caption = h('span'), e.time = h('b')), h('div.left', { title: 'Hiders left' }, e.left = h('b'), e.leftOf = h('span'))), e.horn = h('div.hornclock', { hidden: true }, e.hornCap = h('span'), e.hornIn = h('b')),
       h('div.map', null, e.map = h('canvas', { width: 10, height: 10 }), e.strip = h('canvas.strip', { width: 10, height: 10, hidden: true }), e.area = h('p')),
+      e.chatlog = h('ul.chatlog', { 'aria-live': 'polite' }), e.chat = h('div.chatbox', { hidden: true }),
       h('div.top-right', null, this._fullBtn(true), h('button.icon', { 'aria-label': 'Pause', onclick: ev => { ev.currentTarget.blur(); this._emit('pause'); } }, ICON.pause())),
       e.feed = h('ul.feed', { 'aria-live': 'polite' }),
       e.air = h('div.air', { hidden: true }, e.airT = h('b'), h('span', { textContent: 'in the air' })),

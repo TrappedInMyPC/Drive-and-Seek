@@ -341,6 +341,26 @@ S(278, 'Missing silencer', (c, K, W) => spray(c, ['MISSING', 'SILENCER', 'DON\'T
 S(279, 'Work release', (c, K, W) => { sign(c, box(-W / 2, -90, W, 180, 4), '#1d2a44', PAPER, 4); type(c, 'WORK RELEASE', 0, -34, W - 50, 66, PAPER, { f: 'stencil', hi: 1.3 }); type(c, 'GOOD BEHAVIOUR ENDS HERE', 0, 40, W - 60, 40, SUN, { f: 'cond', hi: 1.4 }); }, 2.7, false);
 S(280, 'My driving', (c, K, W) => { sign(c, box(-W / 2, -92, W, 184, 8), PAPER, '#c4261d', 6); type(c, 'HOW\'S MY DRIVING?', 0, -46, W - 50, 46, INK, { f: 'cond', hi: 1.4 }); type(c, 'BUGGERED IF I KNOW', 0, 10, W - 50, 44, '#c4261d', { f: 'slab', hi: 1.3 }); type(c, 'COMPLAINTS: 0800 GET-STUFFED', 0, 62, W - 60, 28, INK, { f: 'cond', hi: 1.4 }); }, 2.4, false);
 
+// ---- the filthy ones: earned by playing (unlocks.js)
+S(290, 'Fuck off, I\'m hiding', (c, K, W) => marker(c, ['FUCK OFF', 'I\'M HIDING'], W, K), 2.0);
+S(291, 'Twat on board', (c) => diamond(c, ['TWAT', 'ON', 'BOARD']), 1, false);
+S(292, 'Zero fucks given', (c, K, W) => bumper(c, [['FUCKS GIVEN:', 0, 'cond'], ['0 0 0 0 0', 0, 'slab']], W, K.col, K.c2, { hs: [0.42, 0.58] }), 2.5);
+S(293, 'Professional dickhead', (c, K) => patchy(c, 'PROFESSIONAL', 'DICKHEAD', '#5a1020', '#f3dfae', () => { form(c, star(5, 50, 22), K.col, { lw: 5, sh: 8 }); type(c, 'No.1', 0, 2, 52, 30, INK, { f: 'slab', hi: 1.3 }); }), 1);
+S(294, 'Shit happens', (c, K, W) => warn(c, ['SHIT HAPPENS', 'MOSTLY IN HERE'], W, 'WARNING'), 2.0, false);
+S(295, 'Honk if you\'re a wanker', (c, K, W) => warn(c, ['HONK IF YOU\'RE', 'A WANKER'], W, 'NOTICE'), 2.0, false);
+S(296, 'Other car is shit too', (c, K, W) => bumper(c, [['MY OTHER CAR', 0, 'cond'], ['IS ALSO SHIT', 0, 'slab']], W, K.col, K.c2, { hs: [0.42, 0.58] }), 2.5);
+S(297, 'Little shit', (c, K, W) => spray(c, ['FOUND YOU', 'YOU LITTLE', 'SHIT'], W, K), 1.6);
+S(298, 'Fast as fuck', (c, K, W) => type(c, 'FAST AS FUCK', 0, 0, W - 40, 138, K.col, { f: 'race', skew: 0.18, outs: [[16, seen(K) ? PAPER : INK]], hi: 1.5 }), 3.4);
+S(299, 'Okayest arsehole', (c, K, W) => chrome(c, 'Arsehole', 'WORLD\'S OKAYEST', W, K), 2.5);
+S(300, 'Get fucked', (c, K, W) => chrome(c, 'Get Fucked', 'KIND REGARDS', W, K), 2.7);
+S(301, 'Certified bellend', (c, K) => patchy(c, 'CERTIFIED', 'BELLEND', '#1d2a44', '#f0dfb4', () => { form(c, P('M-34 26 C-26 18 -28 -30 0 -36 C28 -30 26 18 34 26Z'), '#e9b93a', { lw: 5, sh: 8 }); sign(c, circle(0, 32, 9), '#c98f1e', INK, 4); line(c, 'M-44 -20 q-8 14 0 28 M44 -20 q8 14 0 28', 5); }), 1, false);
+S(302, 'Absolute bastard', (c, K, W) => bumper(c, [['CAUTION: DRIVEN BY AN', 0, 'cond'], ['ABSOLUTE BASTARD', 0, 'block']], W, SUN, INK, { hs: [0.36, 0.64] }), 2.9, false);
+S(303, 'Eat shit and drift', (c, K, W) => marker(c, ['EAT SHIT', '& DRIFT'], W, K), 2.0);
+S(304, 'Brakes are bullshit', (c, K, W) => spray(c, ['BRAKES ARE', 'BULLSHIT'], W, K), 2.2);
+rude(305, 'Happy little turd', false, (c) => { for (const [x, y, r] of [[-92, -50, 0.2], [96, -34, -0.3]]) { sign(c, circle(x - 8, y - 8, 9, 5, r), '#dfe8ea', INK, 3); sign(c, circle(x + 8, y - 8, 9, 5, -r), '#dfe8ea', INK, 3); flat(c, circle(x, y, 7), INK); } form(c, P('M-84 84 C-112 60 -84 30 -58 34 C-84 8 -52 -18 -32 -14 C-46 -40 -12 -58 2 -94 C36 -70 44 -36 28 -14 C56 -18 82 8 58 34 C86 30 112 60 84 84Z'), '#7d4c26', { lw: 6, sh: 12 }); line(c, 'M-52 36 q52 18 104 0 M-26 -12 q26 12 52 0', 5, '#4c2c12'); for (const s of [-1, 1]) peeper(c, s * 22, 14, 15, s * -2, 2); flat(c, 'M-26 50 q26 32 52 0Z', '#3a1a0c'); flat(c, 'M-18 53 h36 l-3 7 h-30Z', PAPER); });
+rude(306, 'One finger salute', false, (c) => { const k = '#f0b488'; form(c, P('M-34 92 H38 L44 54 H-42Z'), '#22304f', { lw: 6, sh: 6 }); form(c, P('M-16 8 V-82 C-16 -102 14 -102 14 -82 V8Z'), k, { lw: 6, sh: 7 }); form(c, P('M-52 14 C-62 40 -50 62 -38 66 H38 C56 56 60 34 54 12 C50 -4 -46 -6 -52 14Z'), k, { lw: 6, sh: 9 }); for (const [x, y] of [[-52, -4], [14, -6], [36, -2]]) form(c, box(x, y, 24, 42, 12), k, { lw: 5, sh: 6 }); form(c, P('M-62 30 C-74 12 -58 2 -46 14 L-4 40 C8 50 -4 64 -18 58 L-50 46Z'), k, { lw: 5, sh: 6 }); flat(c, box(-8, -86, 15, 20, 7), '#ffe1cc'); line(c, 'M-44 -66 l-20 -14 M-42 -88 l-12 -20 M42 -66 l20 -14 M40 -88 l12 -20', 6); });
+rude(307, 'Fuck around, honk out', false, (c) => patchy(c, 'FUCK AROUND', 'HONK OUT', '#22252c', '#f3dfae', () => { form(c, P('M-10 58 C-16 22 2 8 -8 -14 C-18 -38 2 -54 20 -48 C38 -42 38 -22 24 -12 C18 14 40 26 40 58Z'), '#f7f3e8', { lw: 5, sh: 8 }); form(c, P('M-14 -38 C-34 -42 -52 -36 -58 -28 L-12 -18Z'), '#e8862a', { lw: 4, sh: 4 }); form(c, P('M-54 -16 L-14 -14 C-24 -6 -40 -4 -54 -16Z'), '#c9661a', { lw: 4, sh: 3 }); peeper(c, 12, -32, 9, -3, 1, ['#f7f3e8', 0.35, 1]); line(c, 'M-2 -46 L24 -40', 5); sign(c, P('M-44 0 L-36 -6 L-22 34 L-30 38Z'), '#c9ced6', INK, 3); }));
+
 // ================================================================ WORDS (clean ones, relettered)
 const say = (id, name, f, ar, tint = true) => S(id, name, f, ar, tint, { cat: 'Words' });
 say(100, 'Not here', (c, K, W) => spray(c, ['NOT HERE'], W, K), 3.4); say(101, 'Count to ten', (c, K, W) => bumper(c, [['COUNT TO', 0, 'cond'], ['TEN', 0, 'slab']], W, K.col, K.c2, { hs: [0.36, 0.64] }), 1.6);

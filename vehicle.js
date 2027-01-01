@@ -1,11 +1,12 @@
 // Vehicle: a custom ray-cast car on a rapier dynamic body, its damage state, networking and visuals.
 // Physics runs without a renderer: when ctx.scene is missing (or ctx.headless is set) no meshes are built.
 import * as THREE from 'three';
-import { GRAVITY, TEAM_COLOR, GROUPS, DRIVERS, clamp, lerp, damp } from './config.js?v=mycdwqey';
-import { STYLES, PANELS, COM_H, MASS, panelCentres } from './vehicle-styles.js?v=mycdwqey';
-import { buildCarMesh } from './vehicle-mesh.js?v=mycdwqey';
-import { shapeOf } from './vehicle-body.js?v=mycdwqey';
-import { packDecals, unpackDecals } from './decals.js?v=mycdwqey';
+import { GRAVITY, TEAM_COLOR, GROUPS, DRIVERS, clamp, lerp, damp } from './config.js?v=mycf5zzp';
+import { baseOf, jokeOf } from './jokes.js?v=mycf5zzp';
+import { STYLES, PANELS, COM_H, MASS, panelCentres } from './vehicle-styles.js?v=mycf5zzp';
+import { buildCarMesh } from './vehicle-mesh.js?v=mycf5zzp';
+import { shapeOf } from './vehicle-body.js?v=mycf5zzp';
+import { packDecals, unpackDecals } from './decals.js?v=mycf5zzp';
 
 export { STYLES, buildCarMesh, PANELS, COM_H };
 
@@ -52,6 +53,7 @@ export class Vehicle {
   constructor(ctx, { mode = 'local', team = 'blue', style = 0, pos = [0, 0, 0], yaw = 0, driver = 0, decals = '' } = {}) {
     this.ctx = ctx; this.id = nextId++;
     this.mode = mode; this.team = team;
+    this.joke = jokeOf(style | 0); style = baseOf(style | 0);
     this.style = STYLES[style | 0] ? style | 0 : 0;
     const S = this.dims = STYLES[this.style];
     this.half = [S.W / 2, S.H / 2, S.L / 2];
@@ -75,7 +77,7 @@ export class Vehicle {
     this.driver = 0; this.hideDriver = false; this.setDriver(driver); this.setDecals(decals);
     const visual = ctx.scene && !ctx.headless;
     if (visual) {
-      this.mesh = buildCarMesh({ style: this.style, color: TEAM_COLOR[team] ?? TEAM_COLOR.grey, quality: ctx.quality || 'med', spot: mode === 'local', driver: this.driver, decals: this._decals });
+      this.mesh = buildCarMesh({ style: this.style, color: TEAM_COLOR[team] ?? TEAM_COLOR.grey, quality: ctx.quality || 'med', joke: this.joke, spot: mode === 'local', driver: this.driver, decals: this._decals });
       this.group.add(this.mesh.group);
       ctx.scene.add(this.group);
     }

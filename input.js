@@ -20,9 +20,9 @@ const KEYS = {
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
   ShiftLeft: 'boost', ShiftRight: 'boost', Space: 'drift',
   KeyQ: 'rollL', KeyE: 'rollR', KeyH: 'honk',
-  KeyF: 'repair', KeyR: 'recover', KeyC: 'camera', KeyB: 'back', KeyV: 'recentre', KeyL: 'lights', Escape: 'pause',
+  KeyF: 'repair', KeyR: 'recover', KeyC: 'camera', KeyB: 'back', KeyV: 'recentre', KeyT: 'chat', KeyL: 'lights', Escape: 'pause',
 };
-const EDGE = new Set(['recentre', 'repair', 'recover', 'camera', 'lights', 'pause']);
+const EDGE = new Set(['recentre', 'chat', 'repair', 'recover', 'camera', 'lights', 'pause']);
 const AIR_DELAY = 0.16;   // s off the ground before controls turn into tilt, so kerbs don't flip the car
 const AIR_RAMP = 0.2;     // s to blend tilt in
 const STICK_R = 50;       // px of thumb travel for full lock
@@ -37,6 +37,7 @@ const ICON = {
   back: svg('<path d="M20 9C15 4 9 4 5 10M5 4v6h6"/><path d="M19 16 6 19"/>'),
   horn: svg('<path d="M4 10v4h4l7 4V6l-7 4zM18.5 9.5a4 4 0 0 1 0 5"/>'),
   recover: svg('<path d="M5 9a8 8 0 1 1-1 5M4 4v5h5"/>'),
+  chat: svg('<path d="M4 5h16v11h-9l-5 4v-4H4z"/><path d="M8 9h8M8 12h5"/>'),
   rear: svg('<path d="M12 4v14M6 12l6 7 6-7"/>'),
   camera: svg('<path d="M3 7h12v10H3zM15 11l6-3v8l-6-3z"/>'),
   lights: svg('<path d="M12 5h-1a7 7 0 0 0 0 14h1zM16 7h5M16 12h5M16 17h5"/>'),
@@ -46,11 +47,11 @@ const ICON = {
 const PADS = [
   ['throttle', 'Gas'], ['brake', 'Brake'], ['drift', 'Drift'], ['boost', 'Boost'],
   ['honk', 'Horn', 'horn'], ['recover', 'Flip upright', 'recover'],
-  ['rear', 'Look behind', 'rear'], ['camera', 'Change camera', 'camera'], ['lights', 'Headlights', 'lights'],
+  ['rear', 'Look behind', 'rear'], ['camera', 'Change camera', 'camera'], ['chat', 'Quick chat', 'chat'], ['lights', 'Headlights', 'lights'],
   ['left', 'Steer left', 'left'], ['right', 'Steer right', 'right'],
   ['front', 'Front tilt', 'front'], ['back', 'Back tilt', 'back'],
 ];
-const ICON_ONLY = new Set(['rear', 'honk', 'recover', 'camera', 'lights', 'left', 'right', 'front', 'back']);
+const ICON_ONLY = new Set(['rear', 'chat', 'honk', 'recover', 'camera', 'lights', 'left', 'right', 'front', 'back']);
 
 export class Input {
   constructor(canvas, uiRoot) {
@@ -72,7 +73,7 @@ export class Input {
     this.padPrev = {}; this.last = 0;
     this.out = {
       throttle: 0, steer: 0, drift: false, boost: false, pitch: 0, roll: 0, repair: false, recover: false,
-      honk: false, back: false, wheelie: false, camera: false, lights: false, pause: false, recentre: false, look: this.look,
+      honk: false, back: false, wheelie: false, camera: false, lights: false, pause: false, recentre: false, chat: false, look: this.look,
     };
     this.ac = new AbortController();
     this._buildTouch();

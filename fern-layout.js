@@ -7,10 +7,10 @@
 // red roof and an eight-sided battlemented tower; white Lesesne house with double verandas; green inn with white lace verandas on 3rd; restaurant on piles with white boards, shingle hips and a
 // cupola; anchor; double lantern lamps; palms, clipped hedges, brick crossings; big port cranes to the north.
 // GUESSED (no picture found): shopfront details on the south side of Centre, the hotel, City Hall, Methodist, Catholic, Trinity and corner churches, the houses other than those named above, colours of back streets.
-import { L } from './city-tex.js?v=mycdwqey';
-import { kit, LampEnv, decompose } from './city-kit.js?v=mycdwqey';
-import { fernKit, TRIM, IRON } from './fern-kit.js?v=mycdwqey';
-import * as M from './fern-map.js?v=mycdwqey';
+import { L } from './city-tex.js?v=mycf5zzp';
+import { kit, LampEnv, decompose } from './city-kit.js?v=mycf5zzp';
+import { fernKit, TRIM, IRON } from './fern-kit.js?v=mycf5zzp';
+import * as M from './fern-map.js?v=mycf5zzp';
 
 const PI = Math.PI, { COLS, ROWS, AVE, ROW, FRONT, RAIL, SIDING, CW, SW, W8, SHORE, QUAY, RAMP } = M;
 const BR = { red: 0x9e5848, brown: 0x8f6a58, pale: 0xb8907a, rust: 0x8a4f42, dark: 0x745046 }, TEAL = 0x3f7d72, CREAM = 0xe8ddbd, WHITE = 0xfbf8ee;

@@ -38,7 +38,7 @@ export function rng(seed) { // mulberry32
 }
 
 // Cars and the characters who drive them (indices travel over the network: only ever append).
-export const CAR_COUNT = 12;
+export const CAR_COUNT = 12, CAR_MAX = 16;   // 12 and up are the joke cars (jokes.js); bots only drive real ones
 export const DRIVERS = [
   { name: 'Stag Do Steve', blurb: 'Toaster. Still on the lash from Thursday', clean: { name: 'Toasty Steve', blurb: 'Toaster. Somebody pinned a note on his back' } },
   { name: 'Dirty Dolly', blurb: 'Forty a day, and she will crap on your bonnet', clean: { name: 'Dolly Coo', blurb: 'Up at dawn, curlers in, opinions ready' } },
@@ -56,4 +56,7 @@ export const DRIVERS = [
   { name: 'Windbag Wayne', blurb: 'Lounge act. Most of it comes out the wrong end', clean: { name: 'Windbag Wayne', blurb: 'Lounge act. Every song has a big finish' } },
   { name: 'Mount Arsuvius', blurb: 'Had the chilli. Everybody should leave', clean: { name: 'Mount Grumble', blurb: 'Had the chilli. Stand well back' } },
   { name: 'Hungover Pris', blurb: 'Buries her head in the sand. It is the light, darling', clean: { name: 'Sleepy Pris', blurb: 'Buries her head in the sand. It is the light, darling' } },
+  { name: 'Big Shit Sid', blurb: 'An actual turd. Somehow still pulls', clean: { name: 'Muddy Sid', blurb: 'Mostly mud. Hopefully' } },
+  { name: 'Bastard Goose', blurb: 'Woke up and chose violence. Will fuck your day up', clean: { name: 'Grumpy Goose', blurb: 'Woke up on the wrong side of the pond' } },
+  { name: 'Knobhead Keith', blurb: 'Traffic cone. Nicked himself from a roundabout, pissed', clean: { name: 'Conehead Keith', blurb: 'Traffic cone. Escaped from a roundabout' } },
 ];

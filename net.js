@@ -7,7 +7,7 @@
 //   c [seq, carNet]              x extra (match.js: pending tag reports)
 //   host only: t host term   m lobby meta   s host state   b [seq, [botIndex, carNet], ...]
 // Main room keys: n name, lob advert | absent, h heartbeat.
-import { DEFAULT_SETTINGS, CAR_COUNT, DRIVERS } from './config.js?v=mycdwqey';
+import { DEFAULT_SETTINGS, CAR_MAX, DRIVERS } from './config.js?v=mycf5zzp';
 
 export const MAX_BOTS = 8;
 export const MAX_PLAYERS = 12;
@@ -470,7 +470,7 @@ export class Net extends EventTarget {
   // loaded: id of the map in memory, or null while switching. It outlives the lobby, so it can be set at any time.
   setSelf({ style, driver, decals, ready, loaded } = {}) {
     if (decals !== undefined) this._self.decals = cleanDecals(decals);
-    if (style !== undefined) this._self.style = intOr(style, 0, CAR_COUNT - 1, 0);
+    if (style !== undefined) this._self.style = intOr(style, 0, CAR_MAX - 1, 0);
     if (driver !== undefined) this._self.driver = intOr(driver, 0, DRIVERS.length - 1, 0);
     if (ready !== undefined) this._self.ready = !!ready;
     if (loaded !== undefined) { this._self.loaded = MAPS.includes(loaded) ? loaded : null; this.tracksMaps = true; }
@@ -758,7 +758,7 @@ function readMember(p) {
     id: p.peer, raw, sig: `${beat}|${carSeq}`,
     stamp: typeof raw.j === 'number' && raw.j > 1e12 && raw.j < 4e12 ? raw.j : 0,
     term: isInt(raw.t, 1, MAX_TERM) ? raw.t : 0,
-    hidden: raw.z === 1, name: cleanName(raw.n), style: intOr(raw.y, 0, CAR_COUNT - 1, 0), driver: intOr(raw.d, 0, DRIVERS.length - 1, 0), decals: cleanDecals(raw.k), ready: raw.r === 1, loaded: MAPS.includes(raw.l) ? raw.l : null, meta: readMeta(raw.m),
+    hidden: raw.z === 1, name: cleanName(raw.n), style: intOr(raw.y, 0, CAR_MAX - 1, 0), driver: intOr(raw.d, 0, DRIVERS.length - 1, 0), decals: cleanDecals(raw.k), ready: raw.r === 1, loaded: MAPS.includes(raw.l) ? raw.l : null, meta: readMeta(raw.m),
   };
 }
 
