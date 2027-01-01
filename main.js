@@ -5,31 +5,31 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { H, GRAVITY, GROUPS, DRIVERS, clamp } from './config.js?v=mycf5zzp';
-import { buildCity } from './city.js?v=mycf5zzp';
-import { buildTrack } from './track.js?v=mycf5zzp';
-import { Vehicle, STYLES } from './vehicle.js?v=mycf5zzp';
-import { jokeStyles, setCleanJokes, baseOf } from './jokes.js?v=mycf5zzp';
-import * as unlocks from './unlocks.js?v=mycf5zzp';
-import { teach } from './p2p-room.js?v=mycf5zzp';
-import { Net, defaultsFor } from './net.js?v=mycf5zzp';
-import { Match } from './match.js?v=mycf5zzp';
-import { UI } from './ui.js?v=mycf5zzp';
-import { Input } from './input.js?v=mycf5zzp';
-import { Audio2 } from './audio.js?v=mycf5zzp';
-import { BotDriver } from './bots.js?v=mycf5zzp';
-import { FX, ChaseCam } from './fx.js?v=mycf5zzp';
-import { Pedestrians } from './peds.js?v=mycf5zzp';
-import { LensSplat } from './lens.js?v=mycf5zzp';
-import { PoliceKit } from './police.js?v=mycf5zzp';
-import * as decalBook from './decals.js?v=mycf5zzp';
-import { setCleanDrivers } from './vehicle-drivers.js?v=mycf5zzp';
+import { H, GRAVITY, GROUPS, DRIVERS, clamp } from './config.js?v=mydat5n5';
+import { buildCity } from './city.js?v=mydat5n5';
+import { buildTrack } from './track.js?v=mydat5n5';
+import { Vehicle, STYLES } from './vehicle.js?v=mydat5n5';
+import { jokeStyles, setCleanJokes, baseOf } from './jokes.js?v=mydat5n5';
+import * as unlocks from './unlocks.js?v=mydat5n5';
+import { teach } from './p2p-room.js?v=mydat5n5';
+import { Net, defaultsFor } from './net.js?v=mydat5n5';
+import { Match } from './match.js?v=mydat5n5';
+import { UI } from './ui.js?v=mydat5n5';
+import { Input } from './input.js?v=mydat5n5';
+import { Audio2 } from './audio.js?v=mydat5n5';
+import { BotDriver } from './bots.js?v=mydat5n5';
+import { FX, ChaseCam } from './fx.js?v=mydat5n5';
+import { Pedestrians } from './peds.js?v=mydat5n5';
+import { LensSplat } from './lens.js?v=mydat5n5';
+import { PoliceKit } from './police.js?v=mydat5n5';
+import * as decalBook from './decals.js?v=mydat5n5';
+import { setCleanDrivers } from './vehicle-drivers.js?v=mydat5n5';
 
 const CITY_SEED = 7;
 const MAPS = {
   city: { name: 'City', build: buildCity, blurb: 'Alleys, tunnels, traffic and walls you can smash through. Hide, then outrun them.' },
-  fernandina: { name: 'Fernandina Beach', build: async (...a) => (await import('./fern.js?v=mycf5zzp')).buildFernandina(...a), blurb: 'Downtown on Amelia Island: Centre Street, the harbour and the old depot. City rules.' },
-  highway: { name: 'Ten Lane Highway', build: async (...a) => (await import('./hwy.js?v=mycf5zzp')).buildHighway(...a), blurb: 'Ten lanes of traffic and no end to the road. Hiders get ten seconds. Weave, blend in, take an exit, do not get caught.' },
+  fernandina: { name: 'Fernandina Beach', build: async (...a) => (await import('./fern.js?v=mydat5n5')).buildFernandina(...a), blurb: 'Downtown on Amelia Island: Centre Street, the harbour and the old depot. City rules.' },
+  highway: { name: 'Ten Lane Highway', build: async (...a) => (await import('./hwy.js?v=mydat5n5')).buildHighway(...a), blurb: 'Ten lanes of traffic and no end to the road. Hiders get ten seconds. Weave, blend in, take an exit, do not get caught.' },
   speedway: { name: 'Speedway', build: buildTrack, blurb: 'No hiding, just outrun them. One touch or too much damage and you explode. Land flips to repair.' },
 };
 const CAMERA_NAMES = { chase: 'Close behind', far: 'Far behind', cockpit: 'Driver’s seat', hood: 'Bonnet', bumper: 'Bumper' };
@@ -39,7 +39,7 @@ const isTouch = matchMedia('(pointer: coarse)').matches;
 
 // ---------- saved preferences ----------
 const prefs = {
-  quality: isTouch ? 'low' : 'high', volume: 0.8, invertPitch: false, touchSteer: 'stick', camera: 'chase', style: 0, driver: 0, decals: '', gore: 'red', camShake: 1, camMove: 0.5, lookSpeed: 1, invertLook: false, lookReturn: false, rude: true, chat: true,
+  quality: isTouch ? 'low' : 'high', volume: 0.8, invertPitch: false, touchSteer: 'stick', camera: 'chase', style: 0, driver: 0, decals: '', gore: 'red', camShake: 1, camMove: 0.5, lookSpeed: 1, invertLook: false, lookReturn: false, rude: true, chat: true, autoFull: true, padFade: 0.6,
 };
 try { Object.assign(prefs, JSON.parse(localStorage.getItem('hs-prefs') || '{}')); } catch { /* storage off */ }
 const savePrefs = () => { try { localStorage.setItem('hs-prefs', JSON.stringify(prefs)); } catch { /* storage off */ } };
@@ -444,7 +444,7 @@ onUI('spectate', ({ dir }) => cycleSpectate(dir || 1));
 onUI('settings', (s) => {
   const oldQ = prefs.quality;
   if (s.matchSettings) match.setSettings?.(s.matchSettings);
-  for (const k of ['quality', 'volume', 'invertPitch', 'touchSteer', 'camera', 'gore', 'camShake', 'camMove', 'lookSpeed', 'invertLook', 'lookReturn', 'rude', 'chat']) if (s[k] !== undefined) prefs[k] = s[k];
+  for (const k of ['quality', 'volume', 'invertPitch', 'touchSteer', 'camera', 'gore', 'camShake', 'camMove', 'lookSpeed', 'invertLook', 'lookReturn', 'rude', 'chat', 'autoFull', 'padFade']) if (s[k] !== undefined) prefs[k] = s[k];
   savePrefs(); applyPrefs();
   if (prefs.quality !== oldQ) ui.toast('Graphics change applies next time you open the game', 'info');
 });
@@ -462,6 +462,7 @@ function applyPrefs() {
   input.options.invertPitch = prefs.invertPitch;
   input.options.touchSteer = prefs.touchSteer;
   input.setOptions({ invertPitch: prefs.invertPitch, touchSteer: prefs.touchSteer, lookSpeed: prefs.lookSpeed, invertLook: prefs.invertLook, lookReturn: prefs.lookReturn });
+  document.documentElement.style.setProperty('--po', String(clamp(prefs.padFade ?? 0.6, 0.2, 1)));
   lens?.clear();
   if (fx) fx.gore = prefs.gore;
   const clean = prefs.rude === false;
@@ -661,7 +662,7 @@ function frame(now) {
 }
 
 // ---------- points and quick chat ----------
-let flipsPaid = 0, chatAt = 0, chatSeq = (Math.random() * 1e6) | 0; const heardChat = new Map();
+let flipsPaid = 0, chatAt = 0, chatSeq = (Math.random() * 1e6) | 0; const heardChat = new Map(), saidChat = [];   // the last few lines go out together, so one lost message loses nothing
 function earn(n) { const got = unlocks.earn(n); if (got.length) { ui.unlocked(got); audio.play('trick', { power: 1 }); } }
 function payRound() { // at the scoreboard
   const row = myRow(); if (!row) return; flipsPaid = 0; if (!row.start && !row.team) return;
@@ -670,16 +671,18 @@ function payRound() { // at the scoreboard
 function speak(id, name, team, i) { ui.chatLine(name, team, i); const c = cars.get(id); c?.vehicle.mesh?.driver?.swear?.(); }
 onUI('chat', ({ i }) => {
   const now = performance.now(), me = myRow(); if (now - chatAt < 1500) return; chatAt = now;
-  chatSeq = (chatSeq + 1) % 1e6; net.setExtra?.([chatSeq, i]); speak(meId(), me?.name || prefs.name || 'You', me?.team, i);
+  chatSeq = (chatSeq + 1) % 1e6; saidChat.push([chatSeq, i]); if (saidChat.length > 3) saidChat.shift(); net.setChat?.(saidChat.slice()); speak(meId(), me?.name || prefs.name || 'You', me?.team, i);
 });
 function hearChat() { // a line rides along with each player's details: a number that goes up, and which line
   const l = net.lobby; if (!l) { heardChat.clear(); return; }
   for (const p of l.players.values()) {
-    const x = p.extra, ok = Array.isArray(x) && Number.isInteger(x[0]) && Number.isInteger(x[1]) && x[1] >= 0 && x[1] < 64, was = heardChat.get(p.id), now = performance.now();
-    if (!was) { heardChat.set(p.id, { n: ok ? x[0] : -1, at: 0 }); continue; }
-    if (!ok || x[0] === was.n) continue; was.n = x[0];
-    if (p.isMe || now - was.at < 1000) continue; was.at = now;
-    speak(p.id, p.name, match.state.roster.find((r) => r.id === p.id)?.team, x[1]);
+    if (p.isMe) continue;
+    const said = (Array.isArray(p.chat) ? p.chat.slice(-3) : []).filter((x) => Array.isArray(x) && Number.isInteger(x[0]) && Number.isInteger(x[1]) && x[1] >= 0 && x[1] < 64);
+    const was = heardChat.get(p.id), last = said.length ? said[said.length - 1][0] : -1;
+    if (was === undefined) { heardChat.set(p.id, last); continue; }        // what was said before we met stays unsaid
+    if (last === was || last < 0) continue; heardChat.set(p.id, last);
+    const at = said.findIndex((x) => x[0] === was), team = match.state.roster.find((r) => r.id === p.id)?.team;
+    for (const x of said.slice(at + 1)) speak(p.id, p.name, team, x[1]);
   }
 }
 const pickOf = (l) => l[(Math.random() * l.length) | 0];

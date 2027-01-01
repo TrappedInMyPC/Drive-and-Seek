@@ -1,13 +1,13 @@
 // The city: physical world, visuals, light, breakable street furniture, navigation graph and minimap.
 import * as THREE from 'three';
-import { rng, clamp } from './config.js?v=mycf5zzp';
-import { makeTextures, L } from './city-tex.js?v=mycf5zzp';
-import { Builder, freeBuf, bakeMap, makeMaterial, makeSky } from './city-gfx.js?v=mycf5zzp';
-import { layout, HALF, WATER_Y, RIVER_Y } from './city-layout.js?v=mycf5zzp';
-import { Props, makeBlocker } from './city-props.js?v=mycf5zzp';
-import { Hazards, bridgeEdges } from './city-hazards.js?v=mycf5zzp';
-import { Breaks } from './city-break.js?v=mycf5zzp';
-import { Fun, FUN_ZONES, RAIL, BOWL, SAW } from './city-fun.js?v=mycf5zzp';
+import { rng, clamp } from './config.js?v=mydat5n5';
+import { makeTextures, L } from './city-tex.js?v=mydat5n5';
+import { Builder, freeBuf, bakeMap, makeMaterial, makeSky } from './city-gfx.js?v=mydat5n5';
+import { layout, HALF, WATER_Y, RIVER_Y } from './city-layout.js?v=mydat5n5';
+import { Props, makeBlocker } from './city-props.js?v=mydat5n5';
+import { Hazards, bridgeEdges } from './city-hazards.js?v=mydat5n5';
+import { Breaks } from './city-break.js?v=mydat5n5';
+import { Fun, FUN_ZONES, RAIL, BOWL, SAW } from './city-fun.js?v=mydat5n5';
 
 const tick = () => new Promise(r => setTimeout(r));
 

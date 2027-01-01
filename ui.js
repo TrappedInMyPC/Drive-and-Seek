@@ -1,10 +1,10 @@
 // Menus and HUD. All DOM is built here inside `root`; text from other players only ever goes through textContent.
-import { DEFAULT_SETTINGS, DRIVERS, CAR_COUNT, clamp } from './config.js?v=mycf5zzp';
-import { JOKES, baseOf } from './jokes.js?v=mycf5zzp';
-import { CHAT, CHAT_TABS, PER_TAB, chatText } from './chat.js?v=mycf5zzp';
-import * as UNLOCK from './unlocks.js?v=mycf5zzp';
-import { FACES } from './driver-icons.js?v=mycf5zzp'; // head and shoulders, one per driver
-import * as DECALS from './decals.js?v=mycf5zzp';
+import { DEFAULT_SETTINGS, DRIVERS, CAR_COUNT, clamp } from './config.js?v=mydat5n5';
+import { JOKES, baseOf } from './jokes.js?v=mydat5n5';
+import { CHAT, CHAT_TABS, PER_TAB, chatText } from './chat.js?v=mydat5n5';
+import * as UNLOCK from './unlocks.js?v=mydat5n5';
+import { FACES } from './driver-icons.js?v=mydat5n5'; // head and shoulders, one per driver
+import * as DECALS from './decals.js?v=mydat5n5';
 
 
 // ---- small DOM helpers ----
@@ -704,6 +704,8 @@ export class UI extends EventTarget {
       this._slider('Camera shake', 'cam-shake', p.camShake ?? 1, 0, 1.5, 0.1, put('camShake')),
       row('Pedestrian hits', 'gore', [['red', 'Red splash'], ['off', 'Off']]),
       this._switch('Rude humour', p.rude !== false, put('rude')), h('p.hint', { textContent: 'Off cleans up chat, drivers, stickers and joke cars, yours and other people’s.' }),
+      matchMedia('(pointer: coarse)').matches && this._slider('Touch button strength', 'pad-fade', p.padFade ?? 0.6, 0.2, 1, 0.05, put('padFade')),
+      matchMedia('(pointer: coarse)').matches && this._switch('Full screen on the first tap', p.autoFull !== false, put('autoFull')),
       this._switch('Show quick chat', p.chat !== false, put('chat')),
       this._switch('Flip front and back tilt', !!p.invertPitch, put('invertPitch')),
       h('button.link', { textContent: 'Credits', onclick: () => this._open('credits') }));
@@ -711,7 +713,7 @@ export class UI extends EventTarget {
   _help() {
     const dev = this.root.classList.contains('is-touch') ? 'touch' : this.root.classList.contains('is-pad') ? 'pad' : 'keys';
     const sets = {
-      touch: [['Steer', 'Left thumb, anywhere on the left side'], ['Drift', 'Rest a thumb between Gas and Drift to hold both'], ['Wheelie', 'At speed, hold Gas and Brake together'], ['Tilt in the air', 'The same thumb: push for front tilt, pull for back tilt'], ['Turn the camera', 'Drag anywhere on the right. Tap twice to put it back'], ['Look behind', 'Hold the down arrow button'], ['Quick chat', 'The speech bubble under the camera button'], ['Repair', 'Tap the little car. It needs 18 s between repairs']],
+      touch: [['Steer', 'Left thumb, anywhere on the left side'], ['Drift', 'Rest a thumb between Gas and Drift to hold both'], ['Wheelie', 'At speed, hold Gas and Brake together'], ['Tilt in the air', 'The same thumb: push for front tilt, pull for back tilt'], ['Turn the camera', 'Drag anywhere on the right. Tap twice to put it back'], ['Look behind', 'Hold the down arrow button'], ['Camera, lights, flip upright', 'Under the three dots by the map'], ['Quick chat', 'The speech bubble under the camera button'], ['Repair', 'Tap the little car. It needs 18 s between repairs']],
       keys: [['Drive', 'W A S D or arrow keys'], ['Boost', 'Shift'], ['Drift', 'Space'], ['Wheelie', 'At speed, hold W and S together'], ['Front and back tilt', 'W and S in the air'], ['Turn and roll', 'A and D, Q and E in the air'], ['Repair', 'F, every 18 s'], ['Flip upright', 'R'], ['Horn', 'H'], ['Headlights', 'L'], ['Change camera', 'C'], ['Turn the camera', 'Mouse. Click the game first to hide the pointer'], ['Camera back behind the car', 'V or middle click'], ['Look behind', 'Hold right click or B'], ['Quick chat', 'T, then 1 to 8. T again for the next page'], ['Full screen', 'Alt and Enter']],
       pad: [['Gas and brake', 'Right and left trigger'], ['Boost', 'A or Cross'], ['Drift', 'X or Square'], ['Wheelie', 'At speed, hold both triggers'], ['Tilt in the air', 'Left stick, bumpers to roll'], ['Repair', 'Y or Triangle, every 18 s'], ['Flip upright', 'B or Circle'], ['Horn', 'Press the left stick'], ['Headlights', 'D-pad up'], ['Change camera', 'Press the right stick'], ['Turn the camera', 'Right stick. D-pad left or right puts it back'], ['Look behind', 'Hold D-pad down']],
     };
@@ -747,24 +749,45 @@ export class UI extends EventTarget {
     b.setAttribute('aria-label', text);
     if (icon) b.replaceChildren(ICON.full(this._isFull)); else b.textContent = text;
   }
-  /** Call from a click or key press. */
-  async toggleFull() {
+  get _isApp() { return !!navigator.standalone || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches; }
+  get _isIPhone() { return /iP(hone|od)/.test(navigator.userAgent); }
+  /** Phones: the first tap also fills the screen, where the browser can. Whoever leaves full screen is left alone until the next visit. */
+  _autoFull(e) {
+    const el = document.documentElement;
+    if (this._fullDone || this.prefs.autoFull === false || this._isFull || this._isApp || !matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) > 620) return;
+    if (!(el.requestFullscreen || el.webkitRequestFullscreen) || e.target?.closest?.('.full, input, label') || document.activeElement?.matches?.('input:not([type=range])')) return;
+    this.toggleFull(true);
+  }
+  /** iPhone: no browser there may fill the screen, but a game on the Home Screen does. */
+  _phoneSteps() {
+    this.tipEl?.remove(); const close = () => { this.tipEl?.remove(); this.tipEl = null; save('hs-tip', { seen: 1 }); };
+    this.tipEl = h('div.fulltip', { role: 'dialog', 'aria-label': 'Play full screen' }, h('div', null, h('h2', { textContent: 'Play full screen' }),
+      h('p', { textContent: 'iPhones only allow this from the Home Screen. It takes ten seconds, once.' }),
+      h('ol', null, h('li', { textContent: 'Tap Share. If you can’t see it, tap ••• first.' }), h('li', { textContent: 'Choose Add to Home Screen, then Add.' }), h('li', { textContent: 'Open Drive & Seek from its new icon.' })),
+      h('p.hint', { textContent: 'Joining a friend? Type their code under Find a lobby.' }), this._btn('Got it', close)));
+    this.root.append(this.tipEl);
+  }
+  /** Call from a click or key press. auto = nobody asked, so fail quietly. */
+  async toggleFull(auto = false) {
     const d = document, el = d.documentElement;
     try {
       if (this._isFull) { await (d.exitFullscreen || d.webkitExitFullscreen).call(d); return; }
-      if (matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone) return this.toast('Already full screen.');
+      if (this._isApp) return this.toast('Already full screen.');
       const enter = el.requestFullscreen || el.webkitRequestFullscreen;
       if (!enter) throw 0;
       await enter.call(el, { navigationUI: 'hide' });
       navigator.keyboard?.lock?.(['Escape']).catch(() => {});          // Esc pauses; hold it to leave full screen
       screen.orientation?.lock?.('landscape').catch(() => {});         // phones turn sideways where the browser lets us
     } catch {
-      const phone = /iP(hone|od)/.test(navigator.userAgent) && self === top;
-      this.toast(phone ? 'On iPhone, tap Share, then Add to Home Screen. It opens full screen from there.' : 'This browser does not allow full screen here.', 'warn');
+      if (auto) { this._fullDone = (this._fullMiss = (this._fullMiss || 0) + 1) > 2; return; }
+      if (this._isIPhone && self === top) return this._phoneSteps();
+      this.toast(this._isIPhone ? 'iPhones can’t do this inside another app. Open the website in Safari for the steps.' : 'This browser won’t go full screen. Open the link in Chrome, Firefox or Samsung Internet.', 'warn');
     }
   }
   _watchFull() {
-    const sync = () => { for (const e of [...this._fulls || []]) { if (!e[0].isConnected && this._fulls.size > 12) this._fulls.delete(e); else this._labelFull(...e); } if (!this._isFull) { try { navigator.keyboard?.unlock?.(); screen.orientation?.unlock?.(); } catch { /* nothing held */ } } };
+    let was = false; addEventListener('click', e => this._autoFull(e));
+    if (this._isIPhone && self === top && !this._isApp && !load('hs-tip', {}).seen) { const wait = setInterval(() => { if (this.screen === 'home') { clearInterval(wait); this._phoneSteps(); } }, 1200); }
+    const sync = () => { if (was && !this._isFull) this._fullDone = true; was = this._isFull; for (const e of [...this._fulls || []]) { if (!e[0].isConnected && this._fulls.size > 12) this._fulls.delete(e); else this._labelFull(...e); } if (!this._isFull) { try { navigator.keyboard?.unlock?.(); screen.orientation?.unlock?.(); } catch { /* nothing held */ } } };
     for (const t of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(t, sync);
     addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.altKey) { e.preventDefault(); this.toggleFull(); } }, true);
   }

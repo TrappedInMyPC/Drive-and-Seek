@@ -37,6 +37,7 @@ const ICON = {
   back: svg('<path d="M20 9C15 4 9 4 5 10M5 4v6h6"/><path d="M19 16 6 19"/>'),
   horn: svg('<path d="M4 10v4h4l7 4V6l-7 4zM18.5 9.5a4 4 0 0 1 0 5"/>'),
   recover: svg('<path d="M5 9a8 8 0 1 1-1 5M4 4v5h5"/>'),
+  more: svg('<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="4"/>'),
   chat: svg('<path d="M4 5h16v11h-9l-5 4v-4H4z"/><path d="M8 9h8M8 12h5"/>'),
   rear: svg('<path d="M12 4v14M6 12l6 7 6-7"/>'),
   camera: svg('<path d="M3 7h12v10H3zM15 11l6-3v8l-6-3z"/>'),
@@ -48,10 +49,11 @@ const PADS = [
   ['throttle', 'Gas'], ['brake', 'Brake'], ['drift', 'Drift'], ['boost', 'Boost'],
   ['honk', 'Horn', 'horn'], ['recover', 'Flip upright', 'recover'],
   ['rear', 'Look behind', 'rear'], ['camera', 'Change camera', 'camera'], ['chat', 'Quick chat', 'chat'], ['lights', 'Headlights', 'lights'],
+  ['more', 'More buttons', 'more'],
   ['left', 'Steer left', 'left'], ['right', 'Steer right', 'right'],
   ['front', 'Front tilt', 'front'], ['back', 'Back tilt', 'back'],
 ];
-const ICON_ONLY = new Set(['rear', 'chat', 'honk', 'recover', 'camera', 'lights', 'left', 'right', 'front', 'back']);
+const ICON_ONLY = new Set(['more', 'rear', 'chat', 'honk', 'recover', 'camera', 'lights', 'left', 'right', 'front', 'back']);
 
 export class Input {
   constructor(canvas, uiRoot) {
@@ -317,6 +319,7 @@ export class Input {
     } else t = { kind: 'pads', on: [] };
     this.touches.set(e.pointerId, t);
     if (t.kind === 'pads') {
+      if (hit.includes('more')) { clearTimeout(this._moreT); if (this.layer.classList.toggle('more')) this._moreT = setTimeout(() => this.layer.classList.remove('more'), 6000); }
       for (const id of t.on) if (EDGE.has(id)) this.pressed.add(id);
       this._syncPads();
     }

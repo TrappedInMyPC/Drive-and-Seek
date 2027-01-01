@@ -1,7 +1,7 @@
 // Points earned by playing, and what they open. Kept in this browser only.
-import { JOKES } from './jokes.js?v=mycf5zzp';
-import { CAR_COUNT, DRIVERS } from './config.js?v=mycf5zzp';
-import { decalById } from './decals.js?v=mycf5zzp';
+import { JOKES } from './jokes.js?v=mydat5n5';
+import { CAR_COUNT, DRIVERS } from './config.js?v=mydat5n5';
+import { decalById } from './decals.js?v=mydat5n5';
 const KEY = 'hs-rep';
 export const LADDER = [ // in order; the price climbs as you go
   ['decal', 290], ['decal', 291], ['style', 2], ['decal', 292], ['decal', 305], ['driver', 16], ['decal', 293], ['decal', 294], ['style', 1], ['decal', 295], ['decal', 306], ['decal', 296], ['driver', 17],

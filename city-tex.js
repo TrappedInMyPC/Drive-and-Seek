@@ -2,7 +2,7 @@
 // Array A: sRGB albedo + alpha mask (0 = wall that takes the tint, .5 = untinted trim, 1 = glass).
 // Array B (med/high): normal.xy, roughness, cavity.
 import * as THREE from 'three';
-import { rng } from './config.js?v=mycf5zzp';
+import { rng } from './config.js?v=mydat5n5';
 
 // name: [tile size in metres (w,h), base roughness, noise amount]
 const DEF = {

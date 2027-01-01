@@ -306,3 +306,34 @@ nav.links button { white-space: nowrap; }
 .is-blind :is(.chatlog, .chatbox), .is-spectating .pad-chat { z-index: 9; }
 @media (max-width: 700px) and (orientation: portrait) { .pad-chat { top: calc(174px + var(--st)); } .chatlog { top: calc(232px + var(--st)); max-width: 92%; } .chatbox { top: calc(230px + var(--st)); } }
 @media (max-height: 380px) { .clines button { min-height: 38px; } .ctabs button { min-height: 34px; } .chatbox { top: calc(62px + var(--st)); } }
+
+/* iPhone: how to get full screen */
+.fulltip { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 12px; background: #0b1016c0; pointer-events: auto; }
+.fulltip > div { width: min(430px, 100%); max-height: 100%; overflow: auto; padding: 16px 20px; border-radius: 14px; background: var(--slate); } .fulltip h2 { font: 800 27px/1.15 var(--sign); } .fulltip p { margin: 4px 0 8px; }
+.fulltip ol { margin: 0 0 8px; padding-left: 24px; list-style: decimal; font-weight: 700; line-height: 1.6; } .fulltip .btn { margin-top: 6px; }
+
+/* phones on their side: the road comes first. Everything is smaller, see-through, and out of the middle */
+.pad-more { width: 46px; height: 46px; border-radius: 10px; border-color: transparent; left: calc(130px + var(--sl)); top: calc(12px + var(--st)); }
+.touch:not(.more) :is(.pad-camera, .pad-lights, .pad-recover) { display: none; }
+.is-touch :is(.pad, .stick) { opacity: var(--po, .6); } .is-touch :is(.pad.on, .stick.on), .more :is(.pad-more, .pad-camera, .pad-lights, .pad-recover) { opacity: 1; }
+@media (max-height: 520px) {
+  .is-touch .pad { background: #10182052; border-width: 1.5px; border-color: #f6f3ea70; font-size: 14px; text-shadow: 0 1px 3px #000c; } .is-touch .pad svg { width: 21px; filter: drop-shadow(0 1px 2px #000a); } .is-touch .pad.on { background: #f6f3eacc; text-shadow: none; } .is-touch .pad-boost { border-color: #ffd23da0; } .is-touch .pad-boost.on { background: var(--yellow); }
+  .pad-throttle { width: 74px; height: 100px; } .pad-brake { width: 74px; height: 62px; right: calc(98px + var(--sr)); } .pad-drift { width: 74px; height: 54px; bottom: calc(124px + var(--sb)); } .pad-boost { width: 74px; height: 62px; right: calc(98px + var(--sr)); bottom: calc(86px + var(--sb)); }
+  .pad-honk, .pad-rear, .pad-more, .pad-chat, .pad-camera, .pad-lights, .pad-recover { width: 40px; height: 40px; } .is-touch :is(.pad-honk, .pad-rear, .pad-more, .pad-chat, .pad-camera, .pad-lights, .pad-recover) { border-color: transparent; }
+  .pad-honk { right: calc(98px + var(--sr)); bottom: calc(160px + var(--sb)); } .pad-rear { right: calc(144px + var(--sr)); bottom: calc(160px + var(--sb)); }
+  .pad-more { left: calc(104px + var(--sl)); top: calc(10px + var(--st)); } .pad-chat { left: calc(104px + var(--sl)); top: calc(54px + var(--st)); } .pad-camera { left: calc(148px + var(--sl)); top: calc(54px + var(--st)); } .pad-lights { left: calc(192px + var(--sl)); top: calc(54px + var(--st)); } .pad-recover { left: calc(236px + var(--sl)); right: auto; bottom: auto; top: calc(54px + var(--st)); }
+  .has-strip :is(.pad-more, .pad-chat, .pad-camera, .pad-lights, .pad-recover) { margin-left: 24px; }
+  .stick { width: 108px; height: 108px; background: #10182030; border-width: 1.5px; } .knob { width: 46px; height: 46px; background: #10182080; border-width: 1.5px; } .knob span { display: none; }
+  .is-touch .map { left: calc(10px + var(--sl)); top: calc(10px + var(--st)); width: 86px; opacity: .85; } .is-touch .map p:not([data-heard="1"]) { display: none; } .is-touch .map .strip { width: 20px; height: 86px; }
+  .is-touch .gantry { display: flex; height: calc(28px + var(--st)); border-radius: 0 0 9px 9px; opacity: .9; } .is-touch .gantry > div { flex-direction: row; gap: 5px; padding: 0 11px; } .is-touch .gantry .clock span { display: none; } .is-touch .gantry b { font-size: 21px; } .is-touch .gantry span { font-size: 12px; } .is-touch .team { font-size: 14px; padding-top: 2px; }
+  .is-touch .hornclock { top: calc(32px + var(--st)); height: 20px; padding: 0 8px; gap: 5px; opacity: .88; } .is-touch .hornclock span { font-size: 11px; } .is-touch .hornclock b { font-size: 14px; }
+  .is-touch .hold { top: calc(58px + var(--st)); padding: 4px 14px 2px; font-size: 13px; } .is-touch .hold b { font-size: 28px; }
+  .is-touch .top-right { top: calc(10px + var(--st)); right: calc(10px + var(--sr)); } .is-touch .top-right .icon { width: 40px; height: 40px; background: #10182060; } .is-touch .top-right .full { display: none; }
+  .is-touch .dash { gap: 8px; bottom: calc(10px + var(--sb)); transform: translateX(-50%); } .is-touch .repair { width: 46px; height: 46px; background: #10182080; } .is-touch .repair b { font-size: 19px; } .is-touch [data-state=sealed] b { font-size: 15px; } .is-touch .speed { width: 84px; } .is-touch .num b { font-size: 36px; } .is-touch .num i { font-size: 16px; } .is-touch .num small { font-size: 11px; } .is-touch .boost { height: 6px; padding: 1px; margin-top: 5px; } .is-touch .speed p { font-size: 12px; padding: 3px 8px 1px; margin-bottom: 5px; }
+  .is-touch .feed { top: calc(56px + var(--st)); right: calc(10px + var(--sr)); max-width: 170px; gap: 3px; } .is-touch .feed li { font-size: 12px; padding: 3px 8px 1px; background: #101820a0; } .is-touch .feed li:nth-last-child(n + 3) { display: none; }
+  .is-touch .chatlog { top: calc(58px + var(--st)); gap: 3px; } .is-touch .chatlog li { font-size: 13px; padding: 3px 9px 1px; background: #101820b8; } .is-touch .chatlog b { font-size: 13px; } .is-touch .chatlog li:nth-last-child(n + 3) { display: none; }
+  .is-touch .chatbox { width: min(470px, calc(100% - 200px)); min-width: min(360px, 96%); top: calc(8px + var(--st)); padding: 6px; background: #18222ce0; } .is-touch .ctabs button { min-height: 36px; font-size: 14px; } .is-touch .clines button { min-height: 40px; font-size: 13px; }
+  [data-screen=game].is-touch .toasts { top: calc(56px + var(--st)); } [data-screen=game].is-touch .toast { font-size: 13px; padding: 5px 12px 3px; } [data-screen=game].is-touch .banner { top: 24%; padding: 7px 44px 4px calc(18px + var(--sl)); opacity: .92; } [data-screen=game].is-touch .banner b { font-size: 22px; } [data-screen=game].is-touch .banner span { font-size: 13px; }
+  .is-touch .offer { top: calc(56px + var(--st)); min-height: 38px; font-size: 14px; } .is-touch .air { top: calc(20% + var(--st)); } .is-touch .air b { font-size: 34px; } .is-touch .air span { font-size: 12px; } .is-touch .trick { top: calc(20% + 52px + var(--st)); font-size: 22px; }
+}
+@media (max-height: 520px) { .is-touch .dash { left: auto; right: calc(186px + var(--sr)); transform: none; } .is-touch .chatlog { left: calc(50% + 34px); } }

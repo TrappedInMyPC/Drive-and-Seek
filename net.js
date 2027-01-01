@@ -7,7 +7,7 @@
 //   c [seq, carNet]              x extra (match.js: pending tag reports)
 //   host only: t host term   m lobby meta   s host state   b [seq, [botIndex, carNet], ...]
 // Main room keys: n name, lob advert | absent, h heartbeat.
-import { DEFAULT_SETTINGS, CAR_MAX, DRIVERS } from './config.js?v=mycf5zzp';
+import { DEFAULT_SETTINGS, CAR_MAX, DRIVERS } from './config.js?v=mydat5n5';
 
 export const MAX_BOTS = 8;
 export const MAX_PLAYERS = 12;
@@ -477,6 +477,7 @@ export class Net extends EventTarget {
     this._put({ y: this._self.style, d: this._self.driver, k: this._self.decals || null, r: this._self.ready ? 1 : null, l: this._self.loaded });
     this._refresh();
   }
+  setChat(v) { this._put({ g: v ?? null }); }   // [[seq, line], ...] newest last
   setExtra(v) { this._put({ x: v ?? null }); }
   setHostState(obj) {
     if (!this.lobby?.isHost) return;
@@ -712,10 +713,10 @@ export class Net extends EventTarget {
     for (const m of all) {
       players.set(m.id, {
         id: m.id, name: m.name, style: m.style, driver: m.driver, decals: m.decals, ready: m.ready, loaded: m.loaded, isHost: m.id === ses.hostId, isMe: m.id === ses.me,
-        away: !!m.hidden, extra: m.raw?.x ?? null,
+        away: !!m.hidden, extra: m.raw?.x ?? null, chat: m.raw?.g ?? null,
       });
     }
-    const view = [...players.values()].map(({ extra, ...p }) => p);
+    const view = [...players.values()].map(({ extra, chat, ...p }) => p);
     const playersText = JSON.stringify(view);
     const head = [ses.sid, ses.code, ses.hostId, ses.me, ses.meta];
     const headText = JSON.stringify(head);

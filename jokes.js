@@ -1,7 +1,7 @@
 // The joke cars: an ordinary car underneath (same size, grip and speed as its base), something stupid bolted on top.
 import * as THREE from 'three';
-import { CAR_COUNT } from './config.js?v=mycf5zzp';
-import { STYLES, COM_H } from './vehicle-styles.js?v=mycf5zzp';
+import { CAR_COUNT } from './config.js?v=mydat5n5';
+import { STYLES, COM_H } from './vehicle-styles.js?v=mydat5n5';
 
 export const JOKES = [
   { name: 'The Bird', tag: 'Says it so you do not have to', base: 2, clean: 'Big Hand' },

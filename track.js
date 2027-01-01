@@ -1,14 +1,14 @@
 // The speedway: a banked oval with an infield you can fly across. Same returned interface as city.js.
 import * as THREE from 'three';
-import { rng, clamp } from './config.js?v=mycf5zzp';
-import { makeTextures } from './city-tex.js?v=mycf5zzp';
-import { freeBuf, bakeMap, makeMaterial, makeSky } from './city-gfx.js?v=mycf5zzp';
-import { layout, buildGraph, TrackBuilder } from './track-layout.js?v=mycf5zzp';
-import { makeAtlas, chainTexture, crowdTexture, flatGeometry, warmFog, makeCrowd, raceMaterial } from './track-gfx.js?v=mycf5zzp';
-import { TrackProps } from './track-props.js?v=mycf5zzp';
-import { Hazards } from './track-hazards.js?v=mycf5zzp';
-import * as T from './track-geom.js?v=mycf5zzp';
-import { NO_BREAKS } from './city-break.js?v=mycf5zzp';
+import { rng, clamp } from './config.js?v=mydat5n5';
+import { makeTextures } from './city-tex.js?v=mydat5n5';
+import { freeBuf, bakeMap, makeMaterial, makeSky } from './city-gfx.js?v=mydat5n5';
+import { layout, buildGraph, TrackBuilder } from './track-layout.js?v=mydat5n5';
+import { makeAtlas, chainTexture, crowdTexture, flatGeometry, warmFog, makeCrowd, raceMaterial } from './track-gfx.js?v=mydat5n5';
+import { TrackProps } from './track-props.js?v=mydat5n5';
+import { Hazards } from './track-hazards.js?v=mydat5n5';
+import * as T from './track-geom.js?v=mydat5n5';
+import { NO_BREAKS } from './city-break.js?v=mydat5n5';
 
 const tick = () => new Promise((r) => setTimeout(r));
 const TOPS = (() => { const out = []; for (let i = 0; i < 210; i++) { const a = i * T.LAP / 210, b = (i + 1) * T.LAP / 210; out.push([T.onTrack(a, 13.3, 1.1), T.onTrack(a, 14.2, 1.1), T.onTrack(b, 14.2, 1.1), T.onTrack(b, 13.3, 1.1)]); } return out; })();

@@ -19867,7 +19867,7 @@ var F$ = Ay;
 var { Client: j$, connect: $$, connectAsync: W$, MqttClient: V$, Store: H$, DefaultMessageIdProvider: z$, UniqueMessageIdProvider: G$, KeepaliveManager: Q$, ReasonCodes: K$, ErrorWithReasonCode: Y$, ErrorWithSubackPacket: J$, nextTick: X$, MQTTJS_VERSION: Z$, applyMixin: e4, validateTopic: t4, validateTopics: r4 } = Ay;
 
 // p2p-room.src.js
-import { APP_ID, TURN_SERVERS, BROKERS } from "./net-config.js?v=mycf5zzp";
+import { APP_ID, TURN_SERVERS, BROKERS } from "./net-config.js?v=mydat5n5";
 var SEND_MS = 33;
 var RELAY_MS = 90;
 var FULL_MS = 3e3;

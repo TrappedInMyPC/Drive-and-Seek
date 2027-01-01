@@ -1,8 +1,8 @@
 // Roof light bar for the hunters on the highway: two lamps that take turns, a halo that carries down the road
 // and a wash of colour on the tarmac. No real lights, so nothing has to be recompiled when one switches on.
 import * as THREE from 'three';
-import { shapeOf } from './vehicle-body.js?v=mycf5zzp';
-import { COM_H } from './vehicle-styles.js?v=mycf5zzp';
+import { shapeOf } from './vehicle-body.js?v=mydat5n5';
+import { COM_H } from './vehicle-styles.js?v=mydat5n5';
 
 const RED = new THREE.Color(1, 0.03, 0.02), BLUE = new THREE.Color(0.03, 0.14, 1);
 const PERIOD = 0.9;                                   // seconds for red and blue together: brisk, but gentle on the eyes
