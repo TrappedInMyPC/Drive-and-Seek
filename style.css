@@ -284,3 +284,9 @@ nav.links button { white-space: nowrap; }
 @media (max-height: 520px), (max-width: 700px) { .hornclock { top: calc(59px + var(--st)); } }
 @media (max-width: 700px) and (orientation: portrait) { .is-touch .hornclock { left: calc(50% + 48px); } .is-touch .feed { top: calc(98px + var(--st)); } }
 .is-blind .hornclock, [data-screen=paused] .hornclock { display: none; }
+
+/* paused: nothing may cover the buttons, and on a phone held sideways they stand in two columns */
+[data-screen=paused] .banner { display: none; }
+@media (max-height: 480px) and (min-width: 560px) {
+  .screen-paused .posts { grid-template-columns: repeat(2, minmax(0, 330px)); gap: 8px 14px; } .screen-paused .post, .screen-paused .post:hover { width: 100%; }
+}

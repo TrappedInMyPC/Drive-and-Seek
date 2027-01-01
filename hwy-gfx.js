@@ -1,10 +1,10 @@
 // Ten Lane Highway: chunked builder, road surface with its paint, signs, dusk sky, lamps and the traffic across the median.
 import * as THREE from 'three';
-import { rng } from './config.js?v=myc716i1';
-import { L } from './city-tex.js?v=myc716i1';
-import { Builder, freeBuf } from './city-gfx.js?v=myc716i1';
-import { warmFog } from './track-gfx.js?v=myc716i1';
-import * as M from './hwy-map.js?v=myc716i1';
+import { rng } from './config.js?v=mycdwqey';
+import { L } from './city-tex.js?v=mycdwqey';
+import { Builder, freeBuf } from './city-gfx.js?v=mycdwqey';
+import { warmFog } from './track-gfx.js?v=mycdwqey';
+import * as M from './hwy-map.js?v=mycdwqey';
 
 export const CHUNK = 220, CHUNKS = M.LEN / CHUNK;
 const lifted = new Map(), lift = (t = 0xffffff) => { let v = lifted.get(t); if (v === undefined) { const c = [[t >> 16 & 255, 1.2, 14], [t >> 8 & 255, 1.18, 12], [t & 255, 1.12, 8]].map(([q, k, a]) => Math.min(255, q * k + a | 0)); lifted.set(t, v = c[0] << 16 | c[1] << 8 | c[2]); } return v; };

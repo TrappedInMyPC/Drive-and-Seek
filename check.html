@@ -3,7 +3,7 @@
 <h1>Connection check</h1><p>Open this page on two devices at the same time. Each should see the other below.</p>
 <h2>Relays</h2><ul id="b"></ul><h2>Direct-link finders</h2><ul id="f"></ul><h2>Other devices</h2><ul id="p"></ul><p><a href="./">Back to the game</a></p>
 <script type="module">
-import { probe } from './p2p-room.js?v=myc716i1';
+import { probe } from './p2p-room.js?v=mycdwqey';
 const room = probe.openRoom('check', { expectPeers: false }), $ = (i) => document.getElementById(i);
 const list = (el, rows, none) => el.replaceChildren(...(rows.length ? rows : [[none, 0]]).map(([t, ok]) => { const li = document.createElement('li'); li.textContent = t; li.className = ok ? 'ok' : 'no'; return li; }));
 setInterval(() => {

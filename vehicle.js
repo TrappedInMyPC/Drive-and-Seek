@@ -1,11 +1,11 @@
 // Vehicle: a custom ray-cast car on a rapier dynamic body, its damage state, networking and visuals.
 // Physics runs without a renderer: when ctx.scene is missing (or ctx.headless is set) no meshes are built.
 import * as THREE from 'three';
-import { GRAVITY, TEAM_COLOR, GROUPS, DRIVERS, clamp, lerp, damp } from './config.js?v=myc716i1';
-import { STYLES, PANELS, COM_H, MASS, panelCentres } from './vehicle-styles.js?v=myc716i1';
-import { buildCarMesh } from './vehicle-mesh.js?v=myc716i1';
-import { shapeOf } from './vehicle-body.js?v=myc716i1';
-import { packDecals, unpackDecals } from './decals.js?v=myc716i1';
+import { GRAVITY, TEAM_COLOR, GROUPS, DRIVERS, clamp, lerp, damp } from './config.js?v=mycdwqey';
+import { STYLES, PANELS, COM_H, MASS, panelCentres } from './vehicle-styles.js?v=mycdwqey';
+import { buildCarMesh } from './vehicle-mesh.js?v=mycdwqey';
+import { shapeOf } from './vehicle-body.js?v=mycdwqey';
+import { packDecals, unpackDecals } from './decals.js?v=mycdwqey';
 
 export { STYLES, buildCarMesh, PANELS, COM_H };
 
@@ -30,6 +30,7 @@ const DEAD = { throttle: 0, steer: 0, drift: false, boost: false, pitch: 0, roll
 const BURN = 1.7, WRECK_AT = 0.1;                         // seconds after explode()
 const LAUNCH_MIN = 11, LAUNCH_FULL = 24, LAUNCH_WAIT = 0.8;    // m/s, m/s, s
 const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const TRUCK_DMG = 0.2, TRUCK_MS = 1500;
 const HAZ_KICK = 24, HAZ_UP = 12, MAX_SPEED = 75, MAX_SPIN = 14;
 
 const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
@@ -65,7 +66,7 @@ export class Vehicle {
     this.mesh = null;
     this.frozen = false; this.ghost = false; this.honk = false; this.lights = false; this.disposed = false;
     this._simT = 0;
-    this.repairLocked = false; this.mortal = false; this.durability = 1;
+    this.repairLocked = false; this.mortal = false; this.flipHeal = 0; this.durability = 1;
     this.exploding = false; this.wrecked = false; this.hidden = false; this._wreckT = -1; this._graceT = 0;
     this._base = new THREE.Vector3(); this._baseYaw = 0; this._onPlat = false;
     this._makeBody();
@@ -355,7 +356,8 @@ export class Vehicle {
       if (main >= 300 || y >= 330) {
         const spin = main < 300, deg = spin ? y : main, count = Math.max(1, Math.floor((deg + 60) / 360)), kind = spin ? 'spin' : p >= r ? (f.p > 0 ? 'back' : 'front') : 'roll';
         this._pushV = spin ? Math.min(2.5 + (count - 1), 4) : Math.min(5 + (count - 1) * 2, 9); this._pushRate = this._pushV / 0.33; this._flameT = 0.5;
-        this.boostFuel = Math.min(1, this.boostFuel + (spin ? 0.12 : 0.25)); this._flipReset(); this._emit('flip', { kind, count }); return;
+        this.boostFuel = Math.min(1, this.boostFuel + (spin ? 0.12 : 0.25)); this._flipReset();
+        const healed = spin ? 0 : this._heal(this.flipHeal * count); this._emit('flip', { kind, count, healed }); return;
       }
       this._flipReset();
     } else if (f.touch > 0.25) this._flipReset();
@@ -797,6 +799,13 @@ export class Vehicle {
     if (this.mode === 'remote' || !this.canRepair) return false;
     this._startRepair(); return true;
   }
+  /** Take some damage off. Returns how much. All of it gone = the bodywork springs back too. */
+  _heal(k) {
+    if (!(k > 0) || this.damage <= 0 || this._wreckT >= 0 || this._repairT > 0) return 0;
+    const was = this.damage; this.damage = Math.max(0, was - k);
+    if (this.damage < 0.02) this._startRepair();
+    return Math.min(was, k);
+  }
   _startRepair() {
     this._repairT = TUNE.repairTime; this.repairing = 0.001; this.repairSeq = ((this.repairSeq || 0) + 1) % 1000;
     this.mesh?.repair(TUNE.repairTime);
@@ -830,7 +839,7 @@ export class Vehicle {
   _contact(nx, ny, nz, s) {
     // find where we touched: rapier keeps the manifolds of the step that just ran
     const { physics } = this.ctx;
-    let px = 0, py = 0, pz = 0, n = 0, car = false, prop = false, hazard = false;
+    let px = 0, py = 0, pz = 0, n = 0, truck = false, car = false, prop = false, hazard = false;
     for (const c of this.colliders) {
       physics.contactPairsWith(c, (o) => {
         physics.contactPair(c, o, (m) => {
@@ -839,7 +848,7 @@ export class Vehicle {
             const q = m.solverContactPoint(i);
             if (q && Number.isFinite(q.x + q.y + q.z)) { px += q.x; py += q.y; pz += q.z; n++; }
           }
-          if (k) { const b = o.parent(); if (b && b.isKinematic()) hazard = true; else if (b && b.isDynamic()) { if (b.mass() > 900) car = true; else prop = true; } }
+          if (k) { const b = o.parent(); if (b?.truck) truck = true; if (b && b.isKinematic()) hazard = true; else if (b && b.isDynamic()) { if (b.mass() > 900) car = true; else prop = true; } }
         });
       });
     }
@@ -871,7 +880,10 @@ export class Vehicle {
     if (s > this._crashPeak * 1.25 && s > 2) { this._crashPeak = s; this._emit('impact', { point, normal, strength: s, car, prop, hazard }); }
     if (this.mode === 'remote' || this._wreckT >= 0) return;
     if (this._repairT > 0) return;
-    const add = Math.min(dmgOf(this._crashSum), most) - Math.min(before, most);
+    let add = Math.min(dmgOf(this._crashSum), most) - Math.min(before, most);
+    // a lorry costs about a fifth, with whatever it throws us into just after
+    if (truck && this._simT - (this._truckAt ?? -1e9) > TRUCK_MS) { this._truckAt = this._simT; this._truckSum = 0; }
+    if (this._simT - (this._truckAt ?? -1e9) <= TRUCK_MS) { add = Math.min(add, Math.max(0, TRUCK_DMG * clamp(this.durability || 1, 0.1, 20) - this._truckSum)); this._truckSum += add; }
     if (add > 0) { this._hurt(add); this._pull = clamp(this._pull + (nx * this.right.x + nz * this.right.z) * 0.5 + (Math.random() - 0.5) * 0.3, -1, 1); }
     if (eff > 2.6) this._dentAt(point, normal, Math.min(60, eff));
     this._fatalCheck({ point, normal, strength: s, car, prop, hazard });

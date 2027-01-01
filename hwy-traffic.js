@@ -4,10 +4,10 @@
 //   shapes   every model at every distance lives in one data texture, so all the traffic takes a handful of draw calls
 //   Traffic  bodies, dodging, crashes, near misses, drawing
 import * as THREE from 'three';
-import { rng, clamp, TEAM_COLOR } from './config.js?v=myc716i1';
-import { STYLES, COM_H } from './vehicle-styles.js?v=myc716i1';
-import { Builder, M, shapeOf, buildBody } from './vehicle-body.js?v=myc716i1';
-import { buildWheel } from './vehicle-wheels.js?v=myc716i1';
+import { rng, clamp, TEAM_COLOR } from './config.js?v=mycdwqey';
+import { STYLES, COM_H } from './vehicle-styles.js?v=mycdwqey';
+import { Builder, M, shapeOf, buildBody } from './vehicle-body.js?v=mycdwqey';
+import { buildWheel } from './vehicle-wheels.js?v=mycdwqey';
 
 const ss = (t) => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); }, dss = (t) => (t <= 0 || t >= 1 ? 0 : 6 * t * (1 - t));
 const hash = (a, b, c = 0) => { let h = Math.imul(a + 1013, 374761393) ^ Math.imul(b + 77, 668265263) ^ Math.imul(c + 5, 1274126177); h = Math.imul(h ^ (h >>> 13), 1103515245); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -342,7 +342,7 @@ export class Traffic {
     } else cub(-h, .3, f, h, kd.H, r);
     const d = kd.solid ? RAPIER.RigidBodyDesc.kinematicPositionBased() : RAPIER.RigidBodyDesc.dynamic(); const c = clamp(kd.H * .36, .42, 1.2), m = kd.mass * (kd.car ? 1.75 : 1.2);   // laden family cars: hitting one has to hurt
     if (!kd.solid) d.setAdditionalMassProperties(m, { x: 0, y: c, z: 0 }, { x: m / 12 * (kd.L ** 2 + kd.H ** 2) * .8, y: m / 12 * (kd.L ** 2 + kd.W ** 2) * .8, z: m / 12 * (kd.W ** 2 + kd.H ** 2) * 1.1 }, { x: 0, y: 0, z: 0, w: 1 }).setGravityScale(0).setAngularDamping(.25).setCanSleep(false);
-    const body = physics.createRigidBody(d), list = cols.map((x) => { x.setFriction(kd.solid ? .9 : .42).setRestitution(.02).setCollisionGroups(kd.solid ? G_SOLID : G_DRIVEN); if (!kd.solid) x.setDensity(0).setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min); return physics.createCollider(x, body); });
+    const body = physics.createRigidBody(d); body.truck = !kd.car; const list = cols.map((x) => { x.setFriction(kd.solid ? .9 : .42).setRestitution(.02).setCollisionGroups(kd.solid ? G_SOLID : G_DRIVEN); if (!kd.solid) x.setDensity(0).setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min); return physics.createCollider(x, body); });
     return { body, list, kd, key, solid: !!kd.solid, com: c, fresh: true, p: V3(), v: V3(), q: new THREE.Quaternion(), p0: V3(), q0: new THREE.Quaternion(), g: kd.solid ? G_SOLID : G_DRIVEN };
   }
   _give(i) { if (this.body[i]) return this.body[i]; const b = this._make(i); b.fresh = true; b.i = i; this.body[i] = b; this.stats.bodies++; return b; }

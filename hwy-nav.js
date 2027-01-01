@@ -1,6 +1,6 @@
 // Ten Lane Highway: ground heights and the driving network. Edges of the main road run one way: from the first node to the second.
-import * as M from './hwy-map.js?v=myc716i1';
-import { WATER } from './hwy-ground.js?v=myc716i1';
+import * as M from './hwy-map.js?v=mycdwqey';
+import { WATER } from './hwy-ground.js?v=mycdwqey';
 const { LEN, wrap, gap, roadY, pos, EDGE } = M;
 
 export function floorIndex(B, data, ground) { // highest drivable surface at (x,z) not above hint + .7
@@ -18,7 +18,8 @@ export function buildGraph(B, data, floorY) {
   const nodes = [], edges = [], seen = new Set(), grid = new Map(), gk = (x, z) => Math.floor(x / 20) * 4096 + Math.floor(z / 20), info = [];
   const add = (s, u, h) => { const p = pos(s, u), hint = h === undefined ? Math.abs(u) < EDGE + 1 ? p[1] : (data.ground.height(s, u) ?? p[1]) + .3 : h, y = floorY(p[0], p[2], hint); for (const m of grid.get(gk(p[0], p[2])) || []) { const n = nodes[m]; if (Math.hypot(n[0] - p[0], n[2] - p[2]) < .9 && Math.abs(n[1] - y) < .7) return m; } nodes.push([p[0], y, p[2]].map((v) => Math.round(v * 100) / 100)); info.push([wrap(s), u]); const k = gk(p[0], p[2]); (grid.get(k) || grid.set(k, []).get(k)).push(nodes.length - 1); return nodes.length - 1; };
   const drivable = (A, D, rad) => { const l = Math.hypot(D[0] - A[0], D[2] - A[2]), n = Math.max(1, Math.ceil(l / .9)); let y = A[1]; const ux = (D[0] - A[0]) / (l || 1), uz = (D[2] - A[2]) / (l || 1); for (let i = 0; i <= n; i++) { const x = A[0] + (D[0] - A[0]) * i / n, z = A[2] + (D[2] - A[2]) * i / n, q = floorY(x, z, y); if (Math.abs(q - y) > .42 * l / n + .12 || q < WATER.y + .3) return false; y = q; if (!clear(x, y, z, rad)) return false; for (const e of [-.9, .9]) if (Math.abs(floorY(x - uz * e, z + ux * e, y) - y) > .7) return false; } return Math.abs(y - D[1]) < .6; };
-  const link = (a, b, rad = 1.3, sure) => { if (a === b) return false; const k = a < b ? a * 65536 + b : b * 65536 + a; if (seen.has(k)) return true; if (!sure && !drivable(nodes[a], nodes[b], rad)) return false; seen.add(k); edges.push([a, b]); return true; };
+  const inside = (i) => M.inBounds(info[i][0], info[i][1], nodes[i][1] - roadY(info[i][0], info[i][1]));
+  const link = (a, b, rad = 1.3, sure) => { if (a === b) return false; const k = a < b ? a * 65536 + b : b * 65536 + a; if (seen.has(k)) return true; if (!sure && (!inside(a) || !inside(b))) return false; if (!sure && !drivable(nodes[a], nodes[b], rad)) return false; seen.add(k); edges.push([a, b]); return true; };
   const near = (n, max, k, rad) => { const P = nodes[n], l = [], r = Math.ceil(max / 20), ci = Math.floor(P[0] / 20), cj = Math.floor(P[2] / 20); for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) for (const m of grid.get((ci + i) * 4096 + cj + j) || []) { if (m === n) continue; const Q = nodes[m], d = Math.hypot(P[0] - Q[0], P[2] - Q[2]); if (d < max && Math.abs(P[1] - Q[1]) < d * .4 + .5) l.push([d, m]); } l.sort((a, b) => a[0] - b[0]); let c = 0; for (const [, m] of l) { if (c >= k) break; if (link(n, m, rad)) c++; } return c; };
   // main road: four lines of nodes, changing over to the next line on every step; all one way
   const LN = [M.laneU(1), M.laneU(4), M.laneU(6), M.laneU(8)], step = 30, n = LEN / step, row = []; for (let i = 0; i < n; i++) row.push(LN.map((u) => add(i * step, u))); const lap = row.map((r) => nodes[r[1]].slice()); const shut = (s, u) => M.closedLanes(s, 0).some((l) => Math.abs(M.laneU(l) - u) < 2.6);

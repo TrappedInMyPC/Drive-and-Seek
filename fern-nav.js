@@ -1,6 +1,6 @@
 // Ground heights, the driving network and the pavement walks of the Fernandina Beach map.
-import * as M from './fern-map.js?v=myc716i1';
-import { makeBlocker } from './city-props.js?v=myc716i1';
+import * as M from './fern-map.js?v=mycdwqey';
+import { makeBlocker } from './city-props.js?v=mycdwqey';
 
 export function floorIndex(B, data) { // highest drivable surface at (x,z) not above hint + .7
   const cells = new Map(), C = 16, pads = B.cols.filter((c) => c.pad).map((c) => { const x = c.p.map((q) => q[0]), z = c.p.map((q) => q[2]); return [Math.min(...x) + .06, Math.min(...z) + .06, Math.max(...x) - .06, Math.max(...z) - .06, Math.max(...c.p.map((q) => q[1]))]; }), fl = [...data.floors, ...pads];

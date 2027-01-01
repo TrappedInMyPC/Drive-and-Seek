@@ -11,8 +11,8 @@
 //
 // On the speedway every round is played as mode 'blowout': no hiding time, and a blue car that is
 // touched by a red one or wrecked blows up and comes back red in the garage.
-import { cleanSettings, botIndex, MAX_BOTS } from './net.js?v=myc716i1';
-import { DEFAULT_SETTINGS, CAR_COUNT, DRIVERS } from './config.js?v=myc716i1';
+import { cleanSettings, botIndex, MAX_BOTS } from './net.js?v=mycdwqey';
+import { DEFAULT_SETTINGS, CAR_COUNT, DRIVERS } from './config.js?v=mycdwqey';
 
 export const PHASES = ['lobby', 'hide', 'seek', 'over'];
 export const TAG_RANGE = 9;
@@ -197,6 +197,13 @@ export class Match extends EventTarget {
     if (m.phase === 'over' && m.round < m.rounds) this._beginRound(m.round + 1);
     else if (this._notLoaded().length) { m.winner = null; this._phase('lobby', LOAD_WAIT); }
     else this._beginGame();
+    this._commit();
+    return true;
+  }
+  // Host: throw this game away and begin again from round one, with the lobby's current players and rules.
+  restart() {
+    if (!this.net.lobby?.isHost || this._m.phase === 'lobby') return false;
+    this._beginGame();
     this._commit();
     return true;
   }

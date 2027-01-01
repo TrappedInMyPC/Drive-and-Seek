@@ -1,7 +1,7 @@
 // Menus and HUD. All DOM is built here inside `root`; text from other players only ever goes through textContent.
-import { DEFAULT_SETTINGS, DRIVERS, clamp } from './config.js?v=myc716i1';
-import { FACES } from './driver-icons.js?v=myc716i1'; // head and shoulders, one per driver
-import * as DECALS from './decals.js?v=myc716i1';
+import { DEFAULT_SETTINGS, DRIVERS, clamp } from './config.js?v=mycdwqey';
+import { FACES } from './driver-icons.js?v=mycdwqey'; // head and shoulders, one per driver
+import * as DECALS from './decals.js?v=mycdwqey';
 
 
 // ---- small DOM helpers ----
@@ -86,7 +86,7 @@ const MAP_ART = {
 };
 const MAPS = [
   { id: 'city', name: 'City', blurb: 'Hide in alleys, tunnels and garages until time runs out.' },
-  { id: 'speedway', name: 'Speedway', blurb: 'No hiding, just outrun them. One touch or too much damage and you explode. No repairs for anyone.' },
+  { id: 'speedway', name: 'Speedway', blurb: 'No hiding, just outrun them. One touch or too much damage and you explode. Land flips to repair.' },
   { id: 'fernandina', name: 'Fernandina Beach', blurb: 'Old Florida harbour town. Hide behind the Centre Street shops, down on the docks or in a porch-lined back street.', credit: 'Street layout © OpenStreetMap contributors', link: 'https://www.openstreetmap.org/copyright' },
   { id: 'highway', name: 'Ten Lane Highway', blurb: 'One endless road, ten lanes of traffic and ten seconds’ head start. Weave, blend in or take an exit.' },
 ];
@@ -705,7 +705,7 @@ export class UI extends EventTarget {
         h('p', { textContent: 'The city doesn’t stop for you. Buses run their routes, the drawbridge lifts on a timer and the wrecking ball always wins.' }),
         h('p', { textContent: 'Fernandina Beach plays by the same rules in a small Florida harbour town. The docks end in water, so mind the edge.' }),
         h('p', { textContent: 'The highway is one long loop, all one way, and hiders get ten seconds. The strip beside the map shows the whole lap with you in the middle. Horns sound every 20 s there.' }),
-        h('p', { textContent: 'On the speedway nobody hides and red leaves the garage at once. One touch from red or too much damage and a blue car explodes, then comes back red. Red cars that wreck restart from the garage. No repairs for anyone. Horns sound every 20 s there too.' }),
+        h('p', { textContent: 'On the speedway nobody hides and red leaves the garage at once. One touch from red or too much damage and a blue car explodes, then comes back red. Red cars that wreck restart from the garage. Landing a flip is the only repair: 25% each. Horns sound every 20 s there too.' }),
         h('p', { textContent: 'Choose your car, your driver and your livery in the garage. Every panel takes a stripe or pattern with a badge or number on top.' }),
         h('p', { textContent: 'Wedged in somewhere? Pause and choose “Unstuck my car”.' })),
       h('div', null, this._segment('Controls for', [['touch', 'Touch'], ['keys', 'Keyboard'], ['pad', 'Gamepad']], dev, fill), table)));
@@ -745,9 +745,18 @@ export class UI extends EventTarget {
     addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.altKey) { e.preventDefault(); this.toggleFull(); } }, true);
   }
 
+  // a post that asks once more before it acts
+  _sure(text, ask, act) {
+    let armed = 0; const b = this._post(text, () => {
+      const label = b.querySelector('b'); if (performance.now() < armed) { armed = 0; return act(); }
+      armed = performance.now() + 3500; label.textContent = ask; clearTimeout(b._t); b._t = setTimeout(() => { armed = 0; label.textContent = text; }, 3500);
+    }); return b;
+  }
   _paused() {
+    const host = !!this.lobby?.isHost, solo = !!this.lobby?.solo;
     return h('section', null, h('h2', { textContent: 'Paused' }), h('p.hint', { textContent: this.lobby && !this.lobby.solo ? 'The round carries on without you.' : 'Take your time.' }),
-      h('nav.posts', { 'aria-label': 'Paused' }, this._post('Keep driving', () => this._emit('resume'), null, '.go'), this.unstuckBtn = this._post('Unstuck my car', () => this._emit('unstuck'), ' '), this._post('Leave game', () => this._emit('leave'))),
+      h('nav.posts', { 'aria-label': 'Paused' }, this._post('Keep driving', () => this._emit('resume'), null, '.go'), this.unstuckBtn = this._post('Unstuck my car', () => this._emit('unstuck'), ' '),
+        (host || solo) && this._sure('Restart game', solo ? 'Tap again to restart' : 'Restart for everyone?', () => this._emit('restart')), host && !solo && this._sure('End game', 'Everyone back to the lobby?', () => this._emit('endgame')), this._post('Leave game', () => this._emit('leave'))),
       h('nav.links', { 'aria-label': 'More' }, h('button', { textContent: 'Settings', onclick: () => this._open('settings') }), h('button', { textContent: 'How to play', onclick: () => this._open('help') }), this._fullBtn()));
   }
 
@@ -758,7 +767,7 @@ export class UI extends EventTarget {
     const { rows = [], winner, isHost } = this._res || {}, team = /^(blue|hid)/.test(winner) ? 'blue' : /^(red|seek)/.test(winner) ? 'red' : '';
     const sorted = [...rows].sort((a, b) => num(b.score) - num(a.score));
     const el = this._board(team === 'blue' ? 'Hiders win' : team === 'red' ? 'Seekers win' : 'Round over', { back: false, foot: [
-      !isHost && h('p.hint', { textContent: 'The host starts the next round.' }), this._btn('Leave', () => this._emit('leave')), isHost && this._btn('Play again', () => this._emit('rematch'), '.go.big')] },
+      !isHost && h('p.hint', { textContent: 'The host starts the next round.' }), this._btn('Leave', () => this._emit('leave')), isHost && !this.lobby?.solo && this._btn('Back to lobby', () => this._emit('endgame')), isHost && this._btn('Play again', () => this._emit('rematch'), '.go.big')] },
     h('ol.scores', null, ...sorted.slice(0, 24).map((r, i) => h('li' + (r.isMe ? '.me' : ''), null, h('i', { textContent: i + 1 }), h('em.' + (r.team === 'red' ? 'red' : r.team === 'blue' ? 'blue' : 'grey')),
       h('b', { textContent: str(r.name, 16) || 'Driver' }), h('span', { textContent: r.note ? str(r.note, 28) : r.catches ? `Caught ${num(r.catches)}` : r.respawns ? 'Blown up' : r.team === 'blue' && r.alive !== false ? 'Never caught' : '' }), h('strong', { textContent: Math.round(num(r.score)).toLocaleString('en') })))));
     if (team) el.firstChild.classList.add('won-' + team);

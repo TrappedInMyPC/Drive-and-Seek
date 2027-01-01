@@ -5,30 +5,30 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { H, GRAVITY, GROUPS, DRIVERS, clamp } from './config.js?v=myc716i1';
-import { buildCity } from './city.js?v=myc716i1';
-import { buildTrack } from './track.js?v=myc716i1';
-import { Vehicle, STYLES } from './vehicle.js?v=myc716i1';
-import { teach } from './p2p-room.js?v=myc716i1';
-import { Net, defaultsFor } from './net.js?v=myc716i1';
-import { Match } from './match.js?v=myc716i1';
-import { UI } from './ui.js?v=myc716i1';
-import { Input } from './input.js?v=myc716i1';
-import { Audio2 } from './audio.js?v=myc716i1';
-import { BotDriver } from './bots.js?v=myc716i1';
-import { FX, ChaseCam } from './fx.js?v=myc716i1';
-import { Pedestrians } from './peds.js?v=myc716i1';
-import { LensSplat } from './lens.js?v=myc716i1';
-import { PoliceKit } from './police.js?v=myc716i1';
-import * as decalBook from './decals.js?v=myc716i1';
-import { setCleanDrivers } from './vehicle-drivers.js?v=myc716i1';
+import { H, GRAVITY, GROUPS, DRIVERS, clamp } from './config.js?v=mycdwqey';
+import { buildCity } from './city.js?v=mycdwqey';
+import { buildTrack } from './track.js?v=mycdwqey';
+import { Vehicle, STYLES } from './vehicle.js?v=mycdwqey';
+import { teach } from './p2p-room.js?v=mycdwqey';
+import { Net, defaultsFor } from './net.js?v=mycdwqey';
+import { Match } from './match.js?v=mycdwqey';
+import { UI } from './ui.js?v=mycdwqey';
+import { Input } from './input.js?v=mycdwqey';
+import { Audio2 } from './audio.js?v=mycdwqey';
+import { BotDriver } from './bots.js?v=mycdwqey';
+import { FX, ChaseCam } from './fx.js?v=mycdwqey';
+import { Pedestrians } from './peds.js?v=mycdwqey';
+import { LensSplat } from './lens.js?v=mycdwqey';
+import { PoliceKit } from './police.js?v=mycdwqey';
+import * as decalBook from './decals.js?v=mycdwqey';
+import { setCleanDrivers } from './vehicle-drivers.js?v=mycdwqey';
 
 const CITY_SEED = 7;
 const MAPS = {
   city: { name: 'City', build: buildCity, blurb: 'Alleys, tunnels, traffic and walls you can smash through. Hide, then outrun them.' },
-  fernandina: { name: 'Fernandina Beach', build: async (...a) => (await import('./fern.js?v=myc716i1')).buildFernandina(...a), blurb: 'Downtown on Amelia Island: Centre Street, the harbour and the old depot. City rules.' },
-  highway: { name: 'Ten Lane Highway', build: async (...a) => (await import('./hwy.js?v=myc716i1')).buildHighway(...a), blurb: 'Ten lanes of traffic and no end to the road. Hiders get ten seconds. Weave, blend in, take an exit, do not get caught.' },
-  speedway: { name: 'Speedway', build: buildTrack, blurb: 'No hiding, just outrun them. One touch or too much damage and you explode. No repairs.' },
+  fernandina: { name: 'Fernandina Beach', build: async (...a) => (await import('./fern.js?v=mycdwqey')).buildFernandina(...a), blurb: 'Downtown on Amelia Island: Centre Street, the harbour and the old depot. City rules.' },
+  highway: { name: 'Ten Lane Highway', build: async (...a) => (await import('./hwy.js?v=mycdwqey')).buildHighway(...a), blurb: 'Ten lanes of traffic and no end to the road. Hiders get ten seconds. Weave, blend in, take an exit, do not get caught.' },
+  speedway: { name: 'Speedway', build: buildTrack, blurb: 'No hiding, just outrun them. One touch or too much damage and you explode. Land flips to repair.' },
 };
 const CAMERA_NAMES = { chase: 'Close behind', far: 'Far behind', cockpit: 'Driver’s seat', hood: 'Bonnet', bumper: 'Bumper' };
 const UNSTICK_WAIT = 8000, BOOM_MS = 1700;
@@ -165,7 +165,7 @@ function addCar(row, i) {
     const many = e.count >= 3 ? 'Triple ' : e.count === 2 ? 'Double ' : '';
     const name = { front: 'front flip', back: 'back flip', roll: 'barrel roll', spin: 'spin' }[e.kind] || 'flip';
     const text = many ? many + name : name[0].toUpperCase() + name.slice(1);
-    ui.trick?.(`${text}. Boost!`);
+    ui.trick?.(e.healed > 0.005 ? `${text}. Boost and ${Math.round(e.healed * 100)}% repair!` : `${text}. Boost!`);
     audio.play('trick', { power: 1 });
   });
   vehicle.on('wrecked', () => { // too much damage on the speedway
@@ -217,6 +217,7 @@ function syncRoster() {
     const team = row.team === 'red' ? 'red' : row.team === 'blue' ? 'blue' : 'grey';
     if (car.boom) return; // turns red when it leaves the garage again
     car.vehicle.mortal = onSpeedway();
+    car.vehicle.flipHeal = onSpeedway() || mapId === 'highway' ? 0.25 : 0;   // a landed flip mends a quarter
     car.vehicle.repairLocked = onSpeedway() || (mapId === 'highway' && team !== 'red');   // out there only the hunters may patch themselves up
     car.vehicle.gearing = mapId === 'highway' ? (team === 'red' ? 1.24 : 1.2) : 1;   // tall gears for the open road, a touch taller for the hunters
     car.vehicle.durability = onSpeedway() ? (car.isBot ? 1.8 : 1) : mapId === 'highway' ? (car.isBot ? 0.9 : 0.6) : 1; // bots bump into more things than people do
@@ -247,7 +248,7 @@ function startRound() {
 
 // ---------- match flow ----------
 function onPhase() {
-  const { phase, uid } = match.state;
+  const { phase, uid } = match.state, inGameBefore = lastPhase !== 'lobby';
   if (!city) return;
   if (inMatch() && (mapBusy || wantedMap() !== mapId)) { ensureMap(); return; } // runs again when loaded
   syncRoster();
@@ -261,9 +262,9 @@ function onPhase() {
     else ui.banner('You hide', 'Drive. Find somewhere out of sight', 'blue', 3200);
     audio.play('start', { power: 1 });
   } else if (phase === 'seek') {
-    if (screen !== 'paused') go('game');
+    if (screen !== 'paused' || fresh) go('game');
     if (fresh && onSpeedway()) {
-      ui.banner(row?.team === 'red' ? 'Run them down' : 'Drive for your life', row?.team === 'red' ? 'One touch and they blow up. You can wreck too' : 'One red touch and you explode. No repairs', row?.team === 'red' ? 'red' : 'blue', 3000);
+      ui.banner(row?.team === 'red' ? 'Run them down' : 'Drive for your life', row?.team === 'red' ? 'One touch and they blow up. You can wreck too' : 'One red touch and you explode. Flips repair you', row?.team === 'red' ? 'red' : 'blue', 3000);
       audio.play('go', { power: 1 });
     } else if (lastPhase === 'hide') {
       ui.banner(row?.team === 'red' ? 'Hunt them down' : 'Red cars are loose', row?.team === 'red' ? 'Ram a blue car to catch it' : 'Stay hidden, or outrun them', row?.team === 'red' ? 'red' : 'blue', 2600);
@@ -275,7 +276,7 @@ function onPhase() {
     audio.play(match.state.winner === row?.team ? 'win' : 'lose', { power: 1 });
   } else if (phase === 'lobby') {
     clearCars();
-    if (net.lobby && !net.lobby.solo) go('lobby');
+    if (net.lobby && !net.lobby.solo) { go('lobby'); if (inGameBefore && !net.lobby.isHost) ui.toast('The host ended the game', 'info'); }
     else if (net.lobby?.solo && lastPhase !== 'lobby') { net.leaveLobby(); go('home'); }
   }
   lastPhase = phase; lastUid = uid;
@@ -421,6 +422,8 @@ onUI('join', ({ code }) => joinCode(code));
 onUI('leave', async () => { await net.leaveLobby(); clearCars(); lastPhase = 'lobby'; go('home'); });
 onUI('start', () => { if (match.start() === false) ui.toast('You need one more player, or add a bot in the rules.', 'info'); });
 onUI('rematch', () => match.start());
+onUI('restart', () => match.restart());
+onUI('endgame', () => { if (match.stop()) go('lobby'); });
 onUI('ready', ({ ready }) => net.setSelf({ ready }));
 onUI('style', ({ style }) => { prefs.style = style | 0; savePrefs(); net.setSelf({ style: prefs.style }); audio.preload?.(prefs.style); showGarage(); });
 onUI('driver', ({ driver }) => { prefs.driver = driver | 0; savePrefs(); net.setSelf({ driver: prefs.driver }); garage?.v.setDriver(prefs.driver); });

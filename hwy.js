@@ -1,17 +1,17 @@
 // Ten Lane Highway: a 6.6 km loop of motorway at dusk that never seems to end. Same returned interface as city.js and fern.js; hide and seek rules.
 import * as THREE from 'three';
-import { rng, clamp, GROUPS } from './config.js?v=myc716i1';
-import { makeTextures, L } from './city-tex.js?v=myc716i1';
-import { Builder, freeBuf, bakeMap, makeMaterial } from './city-gfx.js?v=myc716i1';
-import { NO_BREAKS } from './city-break.js?v=myc716i1';
-import { warmFog } from './track-gfx.js?v=myc716i1';
-import * as M from './hwy-map.js?v=myc716i1';
-import { HwyBuilder, roadMaterial, dryLand, makeSigns, signMaterial, makeSky, makeGlow, Oncoming, CHUNK, CHUNKS } from './hwy-gfx.js?v=myc716i1';
-import { kitRoad, layoutRoad, GALLERY, BAYS } from './hwy-layout.js?v=myc716i1';
-import { places } from './hwy-places.js?v=myc716i1';
-import { WATER, PL, onDeck } from './hwy-ground.js?v=myc716i1';
-import { floorIndex, buildGraph } from './hwy-nav.js?v=myc716i1';
-import { FernProps, KINDS } from './fern-props.js?v=myc716i1';
+import { rng, clamp, GROUPS } from './config.js?v=mycdwqey';
+import { makeTextures, L } from './city-tex.js?v=mycdwqey';
+import { Builder, freeBuf, bakeMap, makeMaterial } from './city-gfx.js?v=mycdwqey';
+import { NO_BREAKS } from './city-break.js?v=mycdwqey';
+import { warmFog } from './track-gfx.js?v=mycdwqey';
+import * as M from './hwy-map.js?v=mycdwqey';
+import { HwyBuilder, roadMaterial, dryLand, makeSigns, signMaterial, makeSky, makeGlow, Oncoming, CHUNK, CHUNKS } from './hwy-gfx.js?v=mycdwqey';
+import { kitRoad, layoutRoad, GALLERY, BAYS } from './hwy-layout.js?v=mycdwqey';
+import { places } from './hwy-places.js?v=mycdwqey';
+import { WATER, PL, onDeck } from './hwy-ground.js?v=mycdwqey';
+import { floorIndex, buildGraph } from './hwy-nav.js?v=mycdwqey';
+import { FernProps, KINDS } from './fern-props.js?v=mycdwqey';
 
 const tick = () => new Promise((r) => setTimeout(r)), { LEN, EDGE, TUNNEL, wrap, gap } = M;
 Object.assign(KINDS, {
@@ -40,7 +40,8 @@ export async function buildHighway(ctx, { seed = 7, onProgress = () => {} } = {}
   const data = { tops: [], pools: {}, glow: [], hides: [], paths: [], gaps: [], ways: [], nets: [], plan: [], pave: [], props: [], foliage: new Map(), canopy: [], lamps: [], spawns: null, walks: [], boxes: [] };
   data.wall = (a, b, h, th = .5, below = .5) => { const l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, nx = -(b[2] - a[2]) / l * th / 2, nz = (b[0] - a[0]) / l * th / 2, ex = (b[0] - a[0]) / l * .02, ez = (b[2] - a[2]) / l * .02, p = []; for (const y of [h, -below]) for (const [q, sx, e] of [[a, 1, -1], [b, 1, 1], [b, -1, 1], [a, -1, -1]]) p.push([q[0] + nx * sx + ex * e, q[1] + y, q[2] + nz * sx + ez * e]); B.cols.push({ k: 'hull', p, slick: 1 }); };
   data.wallVis = (a, b, h, th, t, lay = L.concrete) => { const l = Math.hypot(b[0] - a[0], b[2] - a[2]); B.beam([a[0], a[1] + h / 2 - .1, a[2]], [b[0], b[1] + h / 2 - .1, b[2]], th, h + .2, { L: lay, t, ends: 1 }); void l; };
-  data.hide = (name, s, u, yaw = 0, y) => { const p = M.pos(s, u), Y = y ?? K.floor(s, u); data.hides.push({ name, s: wrap(s), u, yaw: M.frame(s).yaw + yaw, pos: [p[0], Y, p[2]] }); };
+  data.hide = (name, s, u, yaw = 0, y) => { const p = M.pos(s, u), Y = y ?? K.floor(s, u); if (!M.inBounds(s, u, Y - M.roadY(s, u))) return;   // beyond the fences
+    data.hides.push({ name, s: wrap(s), u, yaw: M.frame(s).yaw + yaw, pos: [p[0], Y, p[2]] }); };
   data.foliageAt = () => { let b = data.foliage.get(B.sec); if (!b) data.foliage.set(B.sec, b = freeBuf()); return b; };
   const K = kitRoad(B, S, data, signs); data.ground = K.ground; layoutRoad(B, S, K, data); onProgress(.5); await tick(); mark('road'); places(B, S, K, data, { signs, R: rng(seed * 7919 + 31), lvl }); onProgress(.6); await tick(); mark('places');
   const floorY = floorIndex(B, data, K.ground), nav = buildGraph(B, data, floorY), graph = nav.graph; onProgress(.7); await tick(); mark('nav');
@@ -59,14 +60,14 @@ export async function buildHighway(ctx, { seed = 7, onProgress = () => {} } = {}
   // ---- things that move ----------------------------------------------------------------------------------------------------------
   const strip = ({ pos, yaw, name }) => ({ ...(name ? { name } : {}), pos: [pos[0], floorY(pos[0], pos[2], pos[1] + .2), pos[2]], yaw }), spawns = { seekers: data.spawns.seekers.map(strip), hiders: data.spawns.hiders.map(strip), menu: strip(data.spawns.menu) }, hideSpots = data.hides.map(strip);
   const props = new FernProps({ ctx, root, mat, B, data, floorY, avoid: [...spawns.seekers, ...spawns.hiders, spawns.menu, ...hideSpots], count: 999, lvl }); mark('props'); onProgress(.93);
-  let traffic = null; try { const { Traffic } = await import('./hwy-traffic.js?v=myc716i1'); traffic = new Traffic(ctx, root, M, { quality: q, seed }); } catch (e) { if (!/fetch|import|resolve|find module/i.test(String(e?.message))) console.error('traffic', e); } mark('traffic');
+  let traffic = null; try { const { Traffic } = await import('./hwy-traffic.js?v=mycdwqey'); traffic = new Traffic(ctx, root, M, { quality: q, seed }); } catch (e) { if (!/fetch|import|resolve|find module/i.test(String(e?.message))) console.error('traffic', e); } mark('traffic');
   const VIEW = low ? 640 : q === 'med' ? 820 : 980, FAR = low ? 150 : q === 'med' ? 260 : 400, nm = new Set(); traffic?.onNearMiss?.((e) => { for (const f of nm) f(e); });
   const lx = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), sunDir).normalize(), ly = new THREE.Vector3().crossVectors(sunDir, lx).normalize(), v = new THREE.Vector3(), cam = new THREE.Vector3(); let sNow = 0;
   const map = {
     id: 'highway', ...NO_BREAKS, half: M.HALF, spawns, hideSpots, graph, oneWay: nav.oneWay, lapLine: nav.lap, walks: data.walks, minimap: minimap(data), sunDir, sun, killY: -9, floorY, props, traffic, areaName: M.areaName, carriers: [],
     lap: { LEN, frame: M.frame, locate: M.locate, laneU: M.laneU, lanes: M.LANES, half: M.HALF_ROAD }, get hazards() { return traffic?.live || []; }, edgeOpen: () => true, nextOpen: () => 0, onNearMiss: (f) => { nm.add(f); return () => nm.delete(f); },
     indoor(x, y, z) { const { s, u } = M.locate(x, z), ry = M.roadY(s, u); if (s > TUNNEL.s0 && s < TUNNEL.s1 && Math.abs(u) < 36) return clamp(Math.min(s - TUNNEL.s0, TUNNEL.s1 - s) / 30, 0, 1); if (onDeck(s) && y < ry - 3 && Math.abs(u) < 24) return .45; return data.boxes.some(([a, b, c, d, h]) => gap(a, s) > 0 && gap(s, b) > 0 && u > c && u < d && y < ry + h) ? .5 : 0; },
-    outOfBounds(x, y, z) { if (y < WATER.y - .4) return true; const { s, u } = M.locate(x, z), ry = M.roadY(s, u); if (u > 176 || u < -150 || y > ry + 90) return true; if (s > TUNNEL.s0 + 2 && s < TUNNEL.s1 - 2) return u > 36.2 || u < -30 || y > ry + 12; return u < -EDGE - 2.2 && u > PL - 2 && y > ry - 1.2 && y < ry + 2.6; },
+    outOfBounds(x, y, z) { if (y < WATER.y - .4) return true; const { s, u } = M.locate(x, z), ry = M.roadY(s, u); return y > ry + 90 || !M.inBounds(s, u, y - ry); },
     preStep(H, clock) { traffic?.preStep(H, clock, ctx.cars?.()); }, postStep(H) { props.postStep(H); traffic?.postStep(H); }, sync(a, dt) { props.sync(a); traffic?.sync(a, dt); },
     update(dt, f, camera = ctx.camera) { uTime.value += dt; props.update(dt, f); if (camera) camera.getWorldPosition(cam); else cam.copy(f); if (cam.distanceTo(f) > 400) cam.copy(f); const l = M.locate(cam.x, cam.z); sNow = l.s; const inT = l.s > TUNNEL.s0 + 20 && l.s < TUNNEL.s1 - 20;
       for (const p of parts) { if (p.wide) { p.x.visible = !inT && l.s > 900 && l.s < 2900; continue; } const c = p.sec * CHUNK + CHUNK / 2, d = Math.min(Math.abs(gap(l.s, c)), 1e4), m = mid[p.sec], r = Math.hypot(m[0] - cam.x, m[2] - cam.z); p.x.visible = p.fine ? r < FAR + CHUNK / 2 : d < VIEW + CHUNK / 2 && r < VIEW + CHUNK / 2 && !(inT && (c < TUNNEL.s0 - 330 || c > TUNNEL.s1 + 440)); }

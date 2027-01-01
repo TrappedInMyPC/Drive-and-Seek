@@ -1,12 +1,12 @@
 // Zones, exits and hiding places of the Ten Lane Highway. Everything is set out in road coordinates (s along, u to the right).
-import { L } from './city-tex.js?v=myc716i1';
-import { rng } from './config.js?v=myc716i1';
-import * as M from './hwy-map.js?v=myc716i1';
-import { fernKit } from './fern-kit.js?v=myc716i1';
-import { kit } from './city-kit.js?v=myc716i1';
-import { KINDS } from './fern-props.js?v=myc716i1';
-import { US, WATER } from './hwy-ground.js?v=myc716i1';
-import { SOD, WHT, OPEN } from './hwy-layout.js?v=myc716i1';
+import { L } from './city-tex.js?v=mycdwqey';
+import { rng } from './config.js?v=mycdwqey';
+import * as M from './hwy-map.js?v=mycdwqey';
+import { fernKit } from './fern-kit.js?v=mycdwqey';
+import { kit } from './city-kit.js?v=mycdwqey';
+import { KINDS } from './fern-props.js?v=mycdwqey';
+import { US, WATER } from './hwy-ground.js?v=mycdwqey';
+import { SOD, WHT, OPEN } from './hwy-layout.js?v=mycdwqey';
 
 const PI = Math.PI, { pos, roadY, gap, wrap, frame, EDGE, LEN, WORKS, TOLL } = M;
 // lights off the road that brighten the ground: [s, u, radius, strength]
@@ -108,5 +108,12 @@ export function places(B, S, K, data, { signs, R, lvl }) {
   const free = (s, u, r) => data.paths.every((P) => P.line.every((p) => Math.abs(gap(p.s, s)) > 24 || Math.hypot(gap(p.s, s), p.u - u) > p.w / 2 + r)); { const G = rng(977); let n = 0; for (let i = 0; i < 1500 && n < 430; i++) { const s = 4715 + G() * 830, right = G() < .58, u = right ? 34 + G() ** 1.3 * 130 : -78 - G() * 120, k = .8 + G() * .7; if (!free(s, u, 3.4) || s > 5085 && s < 5165 && u < -98 && u > -142 || Math.abs(s - 4915) < 12 && u > 88 && u < 112 || Math.abs(s - 5290) < 11 && u > 76 && u < 104 || Math.abs(s - 4850) < 10 && u > 66 && u < 88 || right && u < 40 && s < 5400) continue; n++; pine(s, u, k); } for (let i = 0; i < 60; i++) { const s = 6290 + G() * 170, u = (G() < .6 ? 1 : -1) * (80 + G() * 90); if (free(s, u, 4)) pine(s, u, .9 + G() * .5); } for (let i = 0; i < 40; i++) { const s = 560 + G() * 180, u = (G() < .5 ? 1 : -1) * (74 + G() * 80); pine(s, u, .8 + G() * .4); } }
   for (const [s, u, w, h, d, y] of [[4925, 108, 7, 4.5, 6, .4], [4903, 106, 6, 3.6, 7, 1], [4914, 114, 9, 5, 5, .1], [5300, 98, 8, 5, 6, .5], [5281, 97, 6, 4, 6, 1.2], [5290, 105, 9, 4.6, 5, 0], [4842, 82, 6, 3.4, 5, .8], [4858, 84, 7, 4, 5, .2], [4980, 40, 9, 5, 7, .4], [5120, 42, 10, 6, 7, .9], [5240, 44, 8, 5, 8, .3], [5470, 42, 12, 6, 9, .5], [5400, 46, 9, 5, 8, 1.2], [5180, -86, 7, 4, 6, .5], [5000, -84, 10, 7, 7, .8], [4880, -84, 9, 5, 8, .2], [6400, 66, 8, 4, 7, .6], [6412, 78, 9, 5, 6, .2], [6388, 76, 7, 4, 6, 1.1]]) rock(s, u, w, h, d, y);
   hide('Rock pocket, Black Pine', 4914, 104.5, 0); hide('Pine clearing', 5290, 96, 0); hide('Ferns by the slip road', 4850, 74, 0); hide('Valley rocks', 6400, 74, PI / 2); pave(5092, 5160, -138, -114, L.gravel, 0xc4b89c); fence(5088, -141, 5164, -141, 1, 0x9a8a6c); on(5126, -116, () => { }, {}); on(5096, -112, () => { B.box(-.1, 0, -.1, .1, 2.4, .1, { L: L.wood, t: 0x8a765c }); board(-1.9, 1.5, 1.9, 2.4, .1, 'look'); }); hide('Overlook car park', 5146, -132, PI / 2); hide('Overlook, behind the hut', 5108, -134.5, 0); on(5110, -127, () => FK.house(0, 0, PI / 2, { w: 7, d: 6, st: 1, t: 0x8a7558, porch: 1, roof: 'z', roofT: 0x5f5a52 })); lampPost(5126, -115, 7, -1); for (let i = 0; i < 4; i++) prop(i % 2 ? 'sedan' : 'truck', 5130 + i * 5, -121, PI / 2, { gap: 0, i }); data.nets.push([5094, 5162, -136, -112, 11], [4835, 4935, 60, 108, 11], [5272, 5310, 70, 100, 10], [6384, 6470, 50, 86, 12]); on(5232, 74, () => { for (const x of [-2, 2]) B.box(x - .08, 0, -.08, x + .08, 2.2, .08, { L: L.wood, t: 0x8a765c }); board(-2, 1.3, 2, 2.2, .1, 'leap'); }, { yaw: PI });
+  // ==== THE EDGE OF THE MAP ===================================================================================================================
+  const solid = (s0, u0, s1, u1, h) => { const n = Math.max(1, Math.round(Math.hypot(gap(s0, s1), u1 - u0) / 10)), at = (i) => { const s = s0 + gap(s0, s1) * i / n, u = u0 + (u1 - u0) * i / n, p = pos(s, u); p[1] = land(s, u); return p; }; for (let i = 0; i < n; i++) data.wall(at(i), at(i + 1), h, .3, 1.5); };   // taller than it looks
+  const edge = (s0, u0, s1, u1, kind) => { const [lay, t, h] = { wood: [L.wood, 0xa39a86, 2.4], corr: [L.corr, 0x9a8a72, 2.4], concrete: [L.concrete, 0xb5afa2, 3.2] }[kind]; fence(s0, u0, s1, u1, h, t, lay); solid(s0, u0, s1, u1, 5); };
+  for (const a of M.AREAS) { if (a.fence) { const len = a.s1 - a.s0; for (let c = 0; c < len - .1; c += 50) edge(a.s0 + c, a.u1, a.s0 + Math.min(len, c + 50), a.u1, a.fence); a.ends.forEach((u, i) => { if (u) edge(i ? a.s1 : a.s0, u, i ? a.s1 : a.s0, a.u1, a.fence); }); } }
+  for (let s = 772; s < 1476; s += 44) edge(s, 27.4, Math.min(1476, s + 44), 27.4, 'concrete');                      // nobody gets under the viaduct
+  edge(2414, 26.8, 2466, 26.8, 'concrete');                                                                            // or into the drain
+  edge(M.LOOKOUT.s0, M.LOOKOUT.u0 + 1, M.LOOKOUT.s1, M.LOOKOUT.u0 + 1, 'wood'); for (const s of [M.LOOKOUT.s0, M.LOOKOUT.s1]) edge(s, M.LOOKOUT.u0 + 1, s, -72, 'wood');
   void OPEN; void wrap; void WATER;
 }
